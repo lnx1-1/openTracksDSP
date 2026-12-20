@@ -38,12 +38,25 @@ controlled over the network without a laptop on the rack.
 <img src="docs/screenshots/web-phone-setup.png" width="200" alt="Phone: EQ">
 </p>
 
+## Download
+
+Every release on the [releases page](https://github.com/lnx1-1/openTracksDSP/releases) has:
+
+| File | For |
+|---|---|
+| `opentracksdsp-windows-x86_64.zip` | Windows 10/11 (desktop window) |
+| `opentracksdsp-desktop-linux-x86_64.tar.gz` | Linux desktop (window) |
+| `opentracksdsp-linux-aarch64.tar.gz` | Raspberry Pi Zero 2 W / 3 / 4 / 5 with 64-bit Pi OS (headless) |
+| `opentracksdsp-linux-armv7.tar.gz` | Raspberry Pi with 32-bit Pi OS (headless) |
+| `opentracksdsp-linux-x86_64.tar.gz` | Linux server or mini PC (headless) |
+| `install.sh`, `SHA256SUMS` | the installer on its own (see below), checksums |
+
 ## Windows (or a Linux desktop)
 
-1. Install Rust (<https://rustup.rs>), then in this folder: `cargo build --release`.
-2. Connect the DSP by USB and start `target/release/opentracksdsp.exe`. It finds the unit by itself and also serves the
-   web interface on <http://127.0.0.1:8080/>.
-3. To reach it from a phone: *Settings (⚙) → Access: Whole network → Apply*, and on Windows *Allow through firewall…*.
+1. Unpack the zip and start `opentracksdsp.exe` with the DSP connected by USB. It finds the unit by itself and also
+   serves the web interface on <http://127.0.0.1:8080/>.
+   On Linux: unpack, install the udev rule once as described in `70-opentracksdsp-desktop.rules`, start `./opentracksdsp`.
+2. To reach it from a phone: *Settings (⚙) → Access: Whole network → Apply*, and on Windows *Allow through firewall…*.
 
 No unit at hand? `opentracksdsp --link demo` simulates one. All options: `opentracksdsp --help` and the
 [manual](MANUAL.md).
@@ -70,25 +83,31 @@ and your country, and turn on **SSH**. Write the card, put it in the Pi, and pow
 
 ### 2 · Install
 
-Copy the release archive to the Pi and run the installer (from Windows: PowerShell; `pi` is the user name you chose):
-
-```powershell
-scp opentracksdsp-linux-aarch64.tar.gz pi@opentracksdsp.local:
-```
+Log in from your computer (`pi` is the user name you chose):
 
 ```powershell
 ssh pi@opentracksdsp.local
 ```
 
-On the Pi:
+On the Pi, fetch the installer and let it download the newest release:
+
+```sh
+curl -fsSLO https://github.com/lnx1-1/openTracksDSP/releases/latest/download/install.sh
+sudo bash install.sh
+```
+
+Without internet on the Pi, copy the archive over instead (from Windows: PowerShell):
+
+```powershell
+scp opentracksdsp-linux-aarch64.tar.gz pi@opentracksdsp.local:
+```
+
+and on the Pi:
 
 ```sh
 tar xzf opentracksdsp-linux-aarch64.tar.gz
 sudo ./opentracksdsp-*/install.sh
 ```
-
-Once the project has releases on GitHub, the Pi can fetch them itself:
-`sudo ./install.sh --download --repo OWNER/NAME` (only `install.sh` is needed for that).
 
 The installer:
 
@@ -105,7 +124,7 @@ control the unit; only on a network you trust).
 | | |
 |---|---|
 | `sudo opentracksdsp-update opentracksdsp-linux-aarch64.tar.gz` | update from an archive you copied over |
-| `sudo opentracksdsp-update` | update to the newest GitHub release (after `--repo` was given once) |
+| `sudo opentracksdsp-update` | update to the newest release from GitHub |
 | `sudo opentracksdsp-update --rollback` | go back to the version before the last update |
 | `sudo /usr/local/lib/opentracksdsp/install.sh --uninstall` | remove it; add `--purge` to delete sessions and settings too |
 
@@ -132,9 +151,33 @@ power doesn't leave a half-written file.
 | Original Pi Zero / Pi 1 (ARMv6) | Not supported. |
 | Any other Linux with systemd | x86_64 / aarch64 / armv7 archives; the same installer. |
 
-## Building the Linux archives
+## Making a release
 
-On Linux or in WSL on Windows (once):
+GitHub builds everything when a version tag is pushed (`.github/workflows/release.yml`):
+
+1. Set the new version in `Cargo.toml` (`version = "0.2.0"`) and commit it.
+2. Tag and push the tag:
+
+   ```powershell
+   git tag v0.2.0
+   ```
+
+   ```powershell
+   git push origin main v0.2.0
+   ```
+
+3. After about 10 minutes the release with all files is on the releases page, and `sudo opentracksdsp-update` on a Pi
+   gets it. A tag with a dash (`v0.2.0-beta.1`) becomes a pre-release, which the Pi's update skips.
+
+The tag has to match the version in `Cargo.toml`, otherwise the workflow stops before building. To try a build
+without publishing: *Actions → Release → Run workflow*; the files are then attached to that run.
+
+## Building it yourself
+
+Windows or Linux desktop: install Rust (<https://rustup.rs>), then `cargo build --release`
+(`target/release/opentracksdsp`).
+
+The Linux archives for the Pi, on Linux or in WSL on Windows (once):
 
 ```sh
 curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
@@ -144,8 +187,7 @@ cargo install cargo-zigbuild --locked
 ```
 
 Then `packaging/build-linux.sh` (or `packaging/build-linux.sh aarch64`) builds static binaries without the desktop
-window and writes `dist/opentracksdsp-linux-<arch>.tar.gz`. Those archives are what a GitHub release should carry,
-with exactly these names, so `--download` finds them.
+window and writes `dist/opentracksdsp-linux-<arch>.tar.gz` – the same archives a release carries.
 
 ## Documentation
 
