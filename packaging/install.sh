@@ -20,8 +20,8 @@ set -euo pipefail
 
 APP=opentracksdsp
 NAME="openTracksDSP 4x4"
-# the GitHub repository releases are downloaded from (set once it is published)
-DEFAULT_REPO="${OTD_REPO:-}"
+# the GitHub repository releases are downloaded from (--repo, or OTD_REPO, or the one saved at install)
+DEFAULT_REPO="lnx1-1/openTracksDSP"
 BIN=/usr/local/bin/$APP
 LIB=/usr/local/lib/$APP
 CONF=/etc/default/$APP
@@ -34,7 +34,7 @@ warn() { printf '\033[1;33mwarning:\033[0m %s\n' "$*" >&2; }
 die()  { printf '\033[1;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd || echo /tmp)"
-mode=install from="" download=0 port="" token="" notoken=0 https="" repo="$DEFAULT_REPO" purge=0
+mode=install from="" download=0 port="" token="" notoken=0 https="" repo="${OTD_REPO:-}" purge=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --update) mode=update ;;
@@ -229,6 +229,7 @@ case "$mode" in
 esac
 
 [ -z "$repo" ] && repo="$(conf_get OTD_REPO)"
+[ -z "$repo" ] && repo="$DEFAULT_REPO"
 [ "$mode" = update ] && [ -z "$from" ] && [ "$download" -eq 0 ] && download=1
 [ "$mode" = update ] && [ ! -x "$BIN" ] && die "$NAME is not installed yet: run install.sh"
 get_source
