@@ -1,0 +1,1065 @@
+{
+ "version": 1,
+ "values": [
+  {
+   "name": "usb_vid",
+   "group": "transport",
+   "value": 360,
+   "unit": "0x0168",
+   "source": "HID enumerate 0x421b01"
+  },
+  {
+   "name": "usb_pid",
+   "group": "transport",
+   "value": 2081,
+   "unit": "0x0821",
+   "source": "HID enumerate 0x421b01"
+  },
+  {
+   "name": "hid_report_bytes",
+   "group": "transport",
+   "value": 64,
+   "unit": "bytes",
+   "source": "HID report; bytes after the checksum are stale and dropped (hardware-verified (Docs/NOTIZEN.md, Docs/minidsp_hid.lua))"
+  },
+  {
+   "name": "serial_baud",
+   "group": "transport",
+   "value": 115200,
+   "unit": "baud",
+   "source": "COM setup form"
+  },
+  {
+   "name": "frame_start",
+   "group": "frame",
+   "value": "10 02 00 01",
+   "unit": "bytes (request; replies 10 02 01 00)",
+   "source": "hardware-verified (Docs/NOTIZEN.md, Docs/minidsp_hid.lua)"
+  },
+  {
+   "name": "frame_end",
+   "group": "frame",
+   "value": "10 03",
+   "unit": "bytes",
+   "source": "FUN_00420e68"
+  },
+  {
+   "name": "checksum",
+   "group": "frame",
+   "value": "xor of all bytes before it",
+   "unit": "",
+   "source": "FUN_00420e68"
+  },
+  {
+   "name": "len_field",
+   "group": "frame",
+   "value": "payload+1",
+   "unit": "",
+   "source": "FUN_00404304"
+  },
+  {
+   "name": "device_id_max",
+   "group": "frame",
+   "value": 250,
+   "unit": "",
+   "source": "network/setup form"
+  },
+  {
+   "name": "timeout_sync",
+   "group": "link",
+   "value": 5000,
+   "unit": "ms",
+   "source": "FUN_0041f970 calls in 0x421104"
+  },
+  {
+   "name": "timeout_store",
+   "group": "link",
+   "value": 10000,
+   "unit": "ms",
+   "source": "FUN_0041f970(…,10000) 0x4213a4"
+  },
+  {
+   "name": "timeout_hello",
+   "group": "link",
+   "value": 100,
+   "unit": "ms",
+   "source": "FUN_004229d4"
+  },
+  {
+   "name": "extra_waits_before_broken",
+   "group": "link",
+   "value": 4,
+   "unit": "",
+   "source": "tmLinkBrokenTimer 0x41045c"
+  },
+  {
+   "name": "freq_index_max",
+   "group": "eq",
+   "value": 300,
+   "unit": "",
+   "source": "FUN_0041f540"
+  },
+  {
+   "name": "freq_index_center",
+   "group": "eq",
+   "value": 19.7,
+   "unit": "Hz at index 0; Hz = 19.7*2^(i/30)",
+   "source": "hardware-verified (Docs/NOTIZEN.md, Docs/minidsp_hid.lua)"
+  },
+  {
+   "name": "freq_steps_per_octave",
+   "group": "eq",
+   "value": 30,
+   "unit": "",
+   "source": "log base 1.0233738919967750 = 2^(1/30)"
+  },
+  {
+   "name": "eq_gain_offset",
+   "group": "eq",
+   "value": 120,
+   "unit": "0.1 dB",
+   "source": "FUN_0041f514"
+  },
+  {
+   "name": "eq_gain_max",
+   "group": "eq",
+   "value": 12,
+   "unit": "dB",
+   "source": "FUN_0041f514"
+  },
+  {
+   "name": "q_base",
+   "group": "eq",
+   "value": "101-entry table protocol::Q_TABLE",
+   "unit": "",
+   "source": "hardware-verified (Docs/NOTIZEN.md, Docs/minidsp_hid.lua)"
+  },
+  {
+   "name": "q_max",
+   "group": "eq",
+   "value": 128,
+   "unit": "",
+   "source": "hardware-verified (Docs/NOTIZEN.md, Docs/minidsp_hid.lua)"
+  },
+  {
+   "name": "q_index_max",
+   "group": "eq",
+   "value": 100,
+   "unit": "",
+   "source": "FUN_0041f398"
+  },
+  {
+   "name": "peq_bands",
+   "group": "eq",
+   "value": 7,
+   "unit": "per output",
+   "source": "FUN_004183f8 loop <7"
+  },
+  {
+   "name": "eq_types",
+   "group": "eq",
+   "value": "Peak,LowShelf,HighShelf,LowPass,HighPass,Allpass1,Allpass2",
+   "unit": "",
+   "source": "hardware-verified (Docs/NOTIZEN.md, Docs/minidsp_hid.lua)"
+  },
+  {
+   "name": "slopes",
+   "group": "xover",
+   "value": "Off,BW-6,BL-6,BW-12,BL-12,LR-12,BW-18,BL-18,BW-24,BL-24,LR-24",
+   "unit": "",
+   "source": "rzcLowCutSlopOut1 items, 0x44b518"
+  },
+  {
+   "name": "gain_raw_max",
+   "group": "gain",
+   "value": 400,
+   "unit": "",
+   "source": "isGainOut1 Min -280 Max 120"
+  },
+  {
+   "name": "gain_min",
+   "group": "gain",
+   "value": -60,
+   "unit": "dB",
+   "source": "gain display rule"
+  },
+  {
+   "name": "gain_max",
+   "group": "gain",
+   "value": 12,
+   "unit": "dB",
+   "source": "gain display rule"
+  },
+  {
+   "name": "threshold_step",
+   "group": "dynamics",
+   "value": 0.5,
+   "unit": "dB",
+   "source": "threshold slider -180..40"
+  },
+  {
+   "name": "comp_ratio_steps",
+   "group": "dynamics",
+   "value": 16,
+   "unit": "",
+   "source": "udCompRatioOut1 Max 15"
+  },
+  {
+   "name": "comp_knee_max",
+   "group": "dynamics",
+   "value": 12,
+   "unit": "dB",
+   "source": "udCompKneeOut1 Max 12"
+  },
+  {
+   "name": "attack_max",
+   "group": "dynamics",
+   "value": 999,
+   "unit": "ms",
+   "source": "form"
+  },
+  {
+   "name": "release_max",
+   "group": "dynamics",
+   "value": 3000,
+   "unit": "ms",
+   "source": "form"
+  },
+  {
+   "name": "delay_raw_max",
+   "group": "delay",
+   "value": 32640,
+   "unit": "steps",
+   "source": "isDelayOut1 Max 32640"
+  },
+  {
+   "name": "delay_step",
+   "group": "delay",
+   "value": 0.0208333,
+   "unit": "ms",
+   "source": "1 sample at 48 kHz; confirmed by independent hardware notes (GlassOnTin/opendsp-4x4)"
+  },
+  {
+   "name": "program_chunk_bytes",
+   "group": "sync",
+   "value": 50,
+   "unit": "bytes",
+   "source": "FUN_004183f8 / 0x423860"
+  },
+  {
+   "name": "program_chunks",
+   "group": "sync",
+   "value": 9,
+   "unit": "",
+   "source": "0x423860 n<8 then 0x12"
+  },
+  {
+   "name": "preset_slots",
+   "group": "presets",
+   "value": 30,
+   "unit": "",
+   "source": "0x423688 n+1<0x1e"
+  },
+  {
+   "name": "preset_name_len",
+   "group": "presets",
+   "value": 14,
+   "unit": "bytes",
+   "source": "FUN_004182b4 loop <0xe"
+  },
+  {
+   "name": "channel_name_len",
+   "group": "channels",
+   "value": "inputs 10, outputs 8",
+   "unit": "bytes",
+   "source": "hardware-verified (Docs/NOTIZEN.md, Docs/minidsp_hid.lua)"
+  },
+  {
+   "name": "cmd_hello",
+   "group": "commands",
+   "value": 16,
+   "unit": "0x10",
+   "source": "GET_STATUS, reply 0x1e on the 4x4 Mini; hardware-verified (Docs/NOTIZEN.md, Docs/minidsp_hid.lua)"
+  },
+  {
+   "name": "cmd_end_sync",
+   "group": "commands",
+   "value": 18,
+   "unit": "0x12",
+   "source": "INIT_DONE; hardware-verified (Docs/NOTIZEN.md, Docs/minidsp_hid.lua)"
+  },
+  {
+   "name": "cmd_recall",
+   "group": "commands",
+   "value": 32,
+   "unit": "0x20",
+   "source": "0x425612"
+  },
+  {
+   "name": "cmd_store_slot",
+   "group": "commands",
+   "value": 33,
+   "unit": "0x21",
+   "source": "0x4213e0"
+  },
+  {
+   "name": "cmd_store_name",
+   "group": "commands",
+   "value": 38,
+   "unit": "0x26",
+   "source": "FUN_004182b4"
+  },
+  {
+   "name": "cmd_read_program",
+   "group": "commands",
+   "value": 39,
+   "unit": "0x27",
+   "source": "0x423982"
+  },
+  {
+   "name": "cmd_read_preset_name",
+   "group": "commands",
+   "value": 41,
+   "unit": "0x29",
+   "source": "0x4237a8"
+  },
+  {
+   "name": "cmd_comp",
+   "group": "commands",
+   "value": 48,
+   "unit": "0x30",
+   "source": "FUN_00413f18"
+  },
+  {
+   "name": "cmd_highcut",
+   "group": "commands",
+   "value": 49,
+   "unit": "0x31",
+   "source": "FUN_00414c9c"
+  },
+  {
+   "name": "cmd_lowcut",
+   "group": "commands",
+   "value": 50,
+   "unit": "0x32",
+   "source": "FUN_00414a34"
+  },
+  {
+   "name": "cmd_peq",
+   "group": "commands",
+   "value": 51,
+   "unit": "0x33",
+   "source": "FUN_00414760"
+  },
+  {
+   "name": "cmd_gain",
+   "group": "commands",
+   "value": 52,
+   "unit": "0x34",
+   "source": "FUN_00414f10"
+  },
+  {
+   "name": "cmd_mute",
+   "group": "commands",
+   "value": 53,
+   "unit": "0x35",
+   "source": "FUN_00415954"
+  },
+  {
+   "name": "cmd_phase",
+   "group": "commands",
+   "value": 54,
+   "unit": "0x36",
+   "source": "FUN_004144e8"
+  },
+  {
+   "name": "cmd_delay",
+   "group": "commands",
+   "value": 56,
+   "unit": "0x38",
+   "source": "FUN_00415140"
+  },
+  {
+   "name": "cmd_test_tone",
+   "group": "commands",
+   "value": 57,
+   "unit": "0x39",
+   "source": "FUN_0040e960"
+  },
+  {
+   "name": "cmd_matrix",
+   "group": "commands",
+   "value": 58,
+   "unit": "0x3a",
+   "source": "FUN_004154fc"
+  },
+  {
+   "name": "cmd_channel_name",
+   "group": "commands",
+   "value": 61,
+   "unit": "0x3d",
+   "source": "FUN_00415ca0"
+  },
+  {
+   "name": "cmd_gate",
+   "group": "commands",
+   "value": 62,
+   "unit": "0x3e",
+   "source": "FUN_004141d8"
+  },
+  {
+   "name": "comp_field_order",
+   "group": "dynamics",
+   "value": "ratio,knee,attack,release,threshold",
+   "unit": "",
+   "source": "FUN_00413f18 layout; names guessed",
+   "estimated": true
+  },
+  {
+   "name": "gate_field_order",
+   "group": "dynamics",
+   "value": "attack,release,hold,threshold",
+   "unit": "",
+   "source": "FUN_004141d8 layout; names guessed",
+   "estimated": true
+  },
+  {
+   "name": "cmd_levels",
+   "group": "meters",
+   "value": 64,
+   "unit": "0x40",
+   "source": "sender 0x424688, call 0x4246b4"
+  },
+  {
+   "name": "meter_poll_original",
+   "group": "meters",
+   "value": 300,
+   "unit": "ms",
+   "source": "tmInLevelDet Interval 0x012c, form resource 0xd3b97a"
+  },
+  {
+   "name": "meter_poll_ours",
+   "group": "meters",
+   "value": 100,
+   "unit": "ms",
+   "source": "own choice (backs off to 300 ms after 3 misses)",
+   "estimated": true
+  },
+  {
+   "name": "meter_payload",
+   "group": "meters",
+   "value": "27 data bytes; 8x3 level bytes from data offset 2 (In A-D, Out 1-4); v=b0<<8|b1<<16|b2<<24; FFFFFF=silence; byte 26 limiter bits (estimated)",
+   "unit": "",
+   "source": "hardware-verified (Docs/NOTIZEN.md, Docs/minidsp_hid.lua)"
+  },
+  {
+   "name": "meter_epsilon",
+   "group": "meters",
+   "value": 1e-06,
+   "unit": "",
+   "source": "double at 0x42521c"
+  },
+  {
+   "name": "meter_scale_factor",
+   "group": "meters",
+   "value": 7.450580596923828e-09,
+   "unit": "",
+   "source": "float at 0x425224"
+  },
+  {
+   "name": "meter_db_factor",
+   "group": "meters",
+   "value": 20.0,
+   "unit": "",
+   "source": "float at 0x425228"
+  },
+  {
+   "name": "meter_offset",
+   "group": "meters",
+   "value": 28.0,
+   "unit": "dB",
+   "source": "float at 0x42522c (LED lit when threshold-28 < level)"
+  },
+  {
+   "name": "meter_leds_in",
+   "group": "meters",
+   "value": "-40, -30, -20, -10, -5, 0, 5, 10, 11",
+   "unit": "dB",
+   "source": "table 0x763fc0"
+  },
+  {
+   "name": "meter_leds_out",
+   "group": "meters",
+   "value": "-40, -30, -10, -5, 0, 5, 10, 11",
+   "unit": "dB",
+   "source": "table 0x763fe4"
+  },
+  {
+   "name": "meter_clip",
+   "group": "meters",
+   "value": 11,
+   "unit": "dB",
+   "source": "top LED of tables 0x763fc0/0x763fe4"
+  },
+  {
+   "name": "rew_api_address",
+   "group": "rew",
+   "value": "127.0.0.1:4735",
+   "unit": "host:port",
+   "source": "REW Preferences API; GET /version answered live"
+  },
+  {
+   "name": "rew_api_version",
+   "group": "rew",
+   "value": "5.40 Beta 156 API 0.9.9",
+   "unit": "",
+   "source": "GET /version on the build computer"
+  },
+  {
+   "name": "rew_blocking",
+   "group": "rew",
+   "value": "POST /application/blocking true, restored after each job",
+   "unit": "",
+   "source": "REW API spec docs/rew-api-doc.json"
+  },
+  {
+   "name": "rew_measure_command",
+   "group": "rew",
+   "value": "POST /measure/command {command: SPL}",
+   "unit": "",
+   "source": "GET /measure/commands live"
+  },
+  {
+   "name": "rew_cancel_command",
+   "group": "rew",
+   "value": "POST /measure/command {command: Cancel}",
+   "unit": "",
+   "source": "GET /measure/commands live"
+  },
+  {
+   "name": "rew_magnitude_encoding",
+   "group": "rew",
+   "value": "base64 of big-endian float32, startFreq + ppo",
+   "unit": "",
+   "source": "decoded a known imported curve live"
+  },
+  {
+   "name": "rew_response_ppo",
+   "group": "rew",
+   "value": 48,
+   "unit": "points per octave",
+   "source": "own choice"
+  },
+  {
+   "name": "rew_response_smoothing",
+   "group": "rew",
+   "value": "1/12",
+   "unit": "octave",
+   "source": "own choice; None is refused at low ppo"
+  },
+  {
+   "name": "rew_equaliser",
+   "group": "rew",
+   "value": "Generic / Configurable PEQ",
+   "unit": "",
+   "source": "POST /measurements/{id}/equaliser live"
+  },
+  {
+   "name": "rew_peq_filters",
+   "group": "rew",
+   "value": 7,
+   "unit": "filters",
+   "source": "unit has 7 bands per output"
+  },
+  {
+   "name": "rew_peq_gain_range",
+   "group": "rew",
+   "value": "-12..+12 step 0.1",
+   "unit": "dB",
+   "source": "unit's EQ gain range"
+  },
+  {
+   "name": "rew_peq_min_q",
+   "group": "rew",
+   "value": 0.4,
+   "unit": "",
+   "source": "unit's Q grid starts at 0.39"
+  },
+  {
+   "name": "rew_default_max_q",
+   "group": "rew",
+   "value": 10,
+   "unit": "",
+   "source": "own choice"
+  },
+  {
+   "name": "rew_default_max_boost",
+   "group": "rew",
+   "value": 6,
+   "unit": "dB",
+   "source": "own choice"
+  },
+  {
+   "name": "rew_target_shape",
+   "group": "rew",
+   "value": "None (flat)",
+   "unit": "",
+   "source": "PUT /measurements/{id}/target-settings live"
+  },
+  {
+   "name": "rew_auto_eq_check",
+   "group": "rew",
+   "value": "60 Hz +6, 180 Hz -5, 2.5 kHz +3 -> PK 59.7 -6.3, PK 180.9 +3.1, PK 2520 -3.1",
+   "unit": "dB",
+   "source": "live test with an imported curve"
+  },
+  {
+   "name": "rew_auto_eq_deviation",
+   "group": "rew",
+   "value": "6.0 -> 1.9",
+   "unit": "dB max",
+   "source": "live test with an imported curve"
+  },
+  {
+   "name": "peq_payload_order",
+   "group": "protocol",
+   "value": "ch, band, gain u16, freq u16, q, type, bypass",
+   "unit": "bytes",
+   "source": "hardware-verified (Docs/NOTIZEN.md, Docs/minidsp_hid.lua)"
+  },
+  {
+   "name": "peq_program_band_layout",
+   "group": "program",
+   "value": "gain u16, freq u16, q, type",
+   "unit": "6 bytes per band",
+   "source": "setter FUN_00414640 stores the same dword at band+0x80"
+  },
+  {
+   "name": "test_tone_source_off",
+   "group": "test_tone",
+   "value": 0,
+   "unit": "source byte",
+   "source": "independent captures"
+  },
+  {
+   "name": "test_tone_source_pink",
+   "group": "test_tone",
+   "value": 1,
+   "unit": "source byte",
+   "source": "independent captures"
+  },
+  {
+   "name": "test_tone_source_white",
+   "group": "test_tone",
+   "value": 2,
+   "unit": "source byte",
+   "source": "independent captures"
+  },
+  {
+   "name": "test_tone_source_sine",
+   "group": "test_tone",
+   "value": 3,
+   "unit": "source byte",
+   "source": "independent captures"
+  },
+  {
+   "name": "test_tone_sine_steps",
+   "group": "test_tone",
+   "value": 31,
+   "unit": "1/3-octave steps from 20 Hz",
+   "source": "independent captures (index 4 = 50 Hz)"
+  },
+  {
+   "name": "mute_read_back",
+   "group": "program",
+   "value": false,
+   "unit": "",
+   "source": "mute, band bypass and EQ bypass are command-only; +22/+72 are link masks (hardware-verified (Docs/NOTIZEN.md, Docs/minidsp_hid.lua))"
+  },
+  {
+   "name": "rew_api_measure_needs_pro",
+   "group": "rew",
+   "value": true,
+   "unit": "",
+   "source": "live: POST /measure/command -> 401 Pro upgrade license required"
+  },
+  {
+   "name": "cal_layouts",
+   "group": "calibration",
+   "value": "2.0, 2.1, 2.2, 2.1.1 (stereo + kick + sub), 1.1, 2way, 4.0, custom",
+   "unit": "",
+   "source": "wizard.rs LAYOUTS"
+  },
+  {
+   "name": "cal_crossover_default",
+   "group": "calibration",
+   "value": 80,
+   "unit": "Hz",
+   "source": "sub layouts; 2-way default 2000 Hz; 2.1.1 kick-to-mains default 160 Hz"
+  },
+  {
+   "name": "cal_crossover_2way_min",
+   "group": "calibration",
+   "value": 800,
+   "unit": "Hz",
+   "source": "tweeter safety floor"
+  },
+  {
+   "name": "cal_crossover_slope",
+   "group": "calibration",
+   "value": "LR 24",
+   "unit": "slope code 10",
+   "source": "wizard.rs"
+  },
+  {
+   "name": "cal_max_boost_default",
+   "group": "calibration",
+   "value": 3,
+   "unit": "dB",
+   "source": "wizard window default"
+  },
+  {
+   "name": "cal_sub_level_max",
+   "group": "calibration",
+   "value": 6,
+   "unit": "dB above mains",
+   "source": "wizard window"
+  },
+  {
+   "name": "cal_level_rule",
+   "group": "calibration",
+   "value": "turn louder outputs down to the quietest non-sub; never up",
+   "unit": "",
+   "source": "wizard::balance"
+  },
+  {
+   "name": "cal_polarity_band",
+   "group": "calibration",
+   "value": "crossover/2 .. crossover*2, power average",
+   "unit": "",
+   "source": "wizard::compare"
+  },
+  {
+   "name": "cal_polarity_margin",
+   "group": "calibration",
+   "value": 0.5,
+   "unit": "dB the flipped result must win by",
+   "source": "wizard::compare"
+  },
+  {
+   "name": "cal_noise_level_target",
+   "group": "calibration",
+   "value": 75,
+   "unit": "dB SPL at the mic",
+   "source": "wizard prepare step"
+  },
+  {
+   "name": "cal_wait_timeout",
+   "group": "calibration",
+   "value": 600,
+   "unit": "s for a new REW measurement",
+   "source": "wizard::wait_new"
+  },
+  {
+   "name": "cal_preset_name_max",
+   "group": "calibration",
+   "value": 14,
+   "unit": "characters",
+   "source": "store name 0x26"
+  },
+  {
+   "name": "cal_steps",
+   "group": "calibration",
+   "value": 8,
+   "unit": "steps",
+   "source": "Speakers, Prepare, Crossover, Measure, Correct, Balance, Check, Save"
+  },
+  {
+   "name": "cal_kick_low_crossover_default",
+   "group": "calibration",
+   "value": 80,
+   "unit": "Hz",
+   "source": "wizard.rs LAYOUTS 2.1.1 (sub to kick)"
+  },
+  {
+   "name": "cal_kick_min_separation",
+   "group": "calibration",
+   "value": 0.5,
+   "unit": "octave between the two crossovers",
+   "source": "wizard::check_xo (factor 1.41)"
+  },
+  {
+   "name": "cal_open_kick_highpass",
+   "group": "calibration",
+   "value": 30,
+   "unit": "Hz LR24 while measured open",
+   "source": "wizard::wide_cuts"
+  },
+  {
+   "name": "cal_open_mains_highpass",
+   "group": "calibration",
+   "value": 45,
+   "unit": "Hz LR24 while measured open",
+   "source": "wizard::wide_cuts"
+  },
+  {
+   "name": "cal_open_tweeter_highpass",
+   "group": "calibration",
+   "value": "half the crossover, at least 800 Hz",
+   "unit": "",
+   "source": "wizard::wide_cuts"
+  },
+  {
+   "name": "cal_xo_edge_drop",
+   "group": "calibration",
+   "value": 6,
+   "unit": "dB below the core-band median",
+   "source": "wizard::edge"
+  },
+  {
+   "name": "cal_xo_edge_hold",
+   "group": "calibration",
+   "value": 0.25,
+   "unit": "octave the drop must last",
+   "source": "wizard::edge (6 points at 24 per octave)"
+  },
+  {
+   "name": "cal_xo_smoothing",
+   "group": "calibration",
+   "value": "1/3 octave",
+   "unit": "",
+   "source": "wizard::find_crossovers"
+  },
+  {
+   "name": "cal_xo_rule",
+   "group": "calibration",
+   "value": "geometric middle of the two -6 dB edges; weakest speaker on each side decides",
+   "unit": "",
+   "source": "wizard::suggest"
+  },
+  {
+   "name": "cal_xo_range_sub_kick",
+   "group": "calibration",
+   "value": "40-140",
+   "unit": "Hz",
+   "source": "wizard::xo_range"
+  },
+  {
+   "name": "cal_xo_range_kick_mains",
+   "group": "calibration",
+   "value": "80-300",
+   "unit": "Hz",
+   "source": "wizard::xo_range"
+  },
+  {
+   "name": "cal_xo_range_sub_mains",
+   "group": "calibration",
+   "value": "50-200",
+   "unit": "Hz",
+   "source": "wizard::xo_range"
+  },
+  {
+   "name": "cal_xo_range_2way",
+   "group": "calibration",
+   "value": "800-5000",
+   "unit": "Hz",
+   "source": "wizard::xo_range"
+  },
+  {
+   "name": "cal_xo_narrow_overlap",
+   "group": "calibration",
+   "value": 1,
+   "unit": "octave (below: flagged as a compromise)",
+   "source": "wizard::find_crossovers"
+  },
+  {
+   "name": "program_bytes",
+   "group": "program",
+   "value": 450,
+   "unit": "bytes",
+   "source": "9 x 50; hardware-verified (Docs/NOTIZEN.md, Docs/minidsp_hid.lua)"
+  },
+  {
+   "name": "q_index_max_shelf_lp_hp",
+   "group": "eq",
+   "value": 35,
+   "unit": "",
+   "source": "shelf/low-pass/high-pass Q <= 3.0; hardware-verified (Docs/NOTIZEN.md, Docs/minidsp_hid.lua)"
+  },
+  {
+   "name": "q_default_shelf_lp_hp",
+   "group": "eq",
+   "value": 0.71,
+   "unit": "",
+   "source": "Q after a type change; hardware-verified (Docs/NOTIZEN.md, Docs/minidsp_hid.lua)"
+  },
+  {
+   "name": "q_default_peak",
+   "group": "eq",
+   "value": 1.7,
+   "unit": "",
+   "source": "Q after a type change / EQ reset (index 25); hardware-verified (Docs/NOTIZEN.md, Docs/minidsp_hid.lua)"
+  },
+  {
+   "name": "eq_reset_freq_indexes",
+   "group": "eq",
+   "value": "31,71,118,161,200,240,270",
+   "unit": "",
+   "source": "40 Hz ... 10 kHz; hardware-verified (Docs/NOTIZEN.md, Docs/minidsp_hid.lua)"
+  },
+  {
+   "name": "gate_defaults",
+   "group": "dynamics",
+   "value": "50/500/100",
+   "unit": "ms attack/release/hold",
+   "source": "read from the real unit"
+  },
+  {
+   "name": "comp_defaults",
+   "group": "dynamics",
+   "value": "50/500",
+   "unit": "ms attack/release",
+   "source": "read from the real unit"
+  },
+  {
+   "name": "device_model_code",
+   "group": "device",
+   "value": 30,
+   "unit": "0x1e reply to 0x10",
+   "source": "read from the real unit"
+  },
+  {
+   "name": "device_version",
+   "group": "device",
+   "value": "4x4MINI V010",
+   "unit": "",
+   "source": "0x13 reply from the real unit"
+  },
+  {
+   "name": "current_preset_base",
+   "group": "presets",
+   "value": 1,
+   "unit": "1-based, 0 = none",
+   "source": "hardware-verified (Docs/NOTIZEN.md, Docs/minidsp_hid.lua)"
+  },
+  {
+   "name": "empty_preset_name",
+   "group": "presets",
+   "value": "Default Preset",
+   "unit": "",
+   "source": "hardware-verified (Docs/NOTIZEN.md, Docs/minidsp_hid.lua)"
+  },
+  {
+   "name": "cmd_get_config",
+   "group": "commands",
+   "value": 44,
+   "unit": "0x2c (data byte 5 = locked)",
+   "source": "hardware-verified (Docs/NOTIZEN.md, Docs/minidsp_hid.lua)"
+  },
+  {
+   "name": "cmd_preset_table",
+   "group": "commands",
+   "value": 34,
+   "unit": "0x22 (30 bytes, ff = used)",
+   "source": "hardware-verified (Docs/NOTIZEN.md, Docs/minidsp_hid.lua)"
+  },
+  {
+   "name": "cmd_current_preset",
+   "group": "commands",
+   "value": 20,
+   "unit": "0x14",
+   "source": "hardware-verified (Docs/NOTIZEN.md, Docs/minidsp_hid.lua)"
+  },
+  {
+   "name": "cmd_factory_reset",
+   "group": "commands",
+   "value": 35,
+   "unit": "0x23",
+   "source": "hardware-verified (Docs/NOTIZEN.md, Docs/minidsp_hid.lua)"
+  },
+  {
+   "name": "cmd_channel_copy",
+   "group": "commands",
+   "value": 42,
+   "unit": "0x2a [src, dst]",
+   "source": "hardware-verified (Docs/NOTIZEN.md, Docs/minidsp_hid.lua)"
+  },
+  {
+   "name": "cmd_link",
+   "group": "commands",
+   "value": 59,
+   "unit": "0x3b [ch, mask]",
+   "source": "hardware-verified (Docs/NOTIZEN.md, Docs/minidsp_hid.lua)"
+  },
+  {
+   "name": "cmd_eq_bypass",
+   "group": "commands",
+   "value": 60,
+   "unit": "0x3c [ch, on]",
+   "source": "hardware-verified (Docs/NOTIZEN.md, Docs/minidsp_hid.lua)"
+  },
+  {
+   "name": "cmd_set_password",
+   "group": "commands",
+   "value": 47,
+   "unit": "0x2f [4 ASCII]",
+   "source": "hardware-verified (Docs/NOTIZEN.md, Docs/minidsp_hid.lua)"
+  },
+  {
+   "name": "cmd_unlock",
+   "group": "commands",
+   "value": 45,
+   "unit": "0x2d [00, 4 ASCII] -> [00, 01 = ok]",
+   "source": "hardware-verified (Docs/NOTIZEN.md, Docs/minidsp_hid.lua)"
+  },
+  {
+   "name": "password_len",
+   "group": "lock",
+   "value": 4,
+   "unit": "ASCII characters",
+   "source": "hardware-verified (Docs/NOTIZEN.md, Docs/minidsp_hid.lua)"
+  },
+  {
+   "name": "link_mask_unlinked",
+   "group": "link",
+   "value": "own bit",
+   "unit": "bit 0-3 In A-D, 4-7 Out 1-4",
+   "source": "hardware-verified (Docs/NOTIZEN.md, Docs/minidsp_hid.lua)"
+  },
+  {
+   "name": "link_mask_main",
+   "group": "link",
+   "value": "all member bits",
+   "unit": "",
+   "source": "hardware-verified (Docs/NOTIZEN.md, Docs/minidsp_hid.lua)"
+  },
+  {
+   "name": "link_mask_follower",
+   "group": "link",
+   "value": 0,
+   "unit": "",
+   "source": "hardware-verified (Docs/NOTIZEN.md, Docs/minidsp_hid.lua)"
+  },
+  {
+   "name": "link_sequence",
+   "group": "link",
+   "value": "0x2a [main,follower], 0x3b [main,all], 0x3b [follower,0], re-read",
+   "unit": "",
+   "source": "hardware-verified (Docs/NOTIZEN.md, Docs/minidsp_hid.lua)"
+  },
+  {
+   "name": "input_link_mask_offset",
+   "group": "program",
+   "value": 22,
+   "unit": "bytes into the 24-byte input block",
+   "source": "hardware-verified (Docs/NOTIZEN.md, Docs/minidsp_hid.lua)"
+  },
+  {
+   "name": "output_link_mask_offset",
+   "group": "program",
+   "value": 72,
+   "unit": "bytes into the 74-byte output block",
+   "source": "hardware-verified (Docs/NOTIZEN.md, Docs/minidsp_hid.lua)"
+  }
+ ]
+}
