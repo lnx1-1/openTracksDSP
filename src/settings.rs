@@ -7,8 +7,10 @@ use std::path::{Path, PathBuf};
 
 pub const DEFAULT_PORT: u16 = 8080;
 /// name of the Windows firewall rule this program adds
+#[cfg_attr(not(windows), allow(dead_code))] // the firewall buttons are Windows-only
 pub const FIREWALL_RULE: &str = "openTracksDSP 4x4";
 /// the rule's name before the program was renamed (removed together with the new one)
+#[cfg_attr(not(windows), allow(dead_code))] // the firewall buttons are Windows-only
 pub const FIREWALL_RULE_OLD: &str = "OpenDSP 4x4";
 
 /// Write a file in the data folder safely: unchanged content is not written again (a Pi's SD
@@ -200,6 +202,7 @@ pub fn firewall_rule_exists() -> Option<bool> {
 
 /// Ask Windows (with its administrator prompt) to let this program through the firewall on
 /// private networks. Blocks until the prompt is answered. Ok(true) = the rule is now there.
+#[cfg_attr(not(windows), allow(dead_code))] // the firewall buttons are Windows-only
 pub fn firewall_allow() -> Result<bool, String> {
     #[cfg(windows)]
     {
@@ -228,6 +231,7 @@ pub fn firewall_allow() -> Result<bool, String> {
 
 /// Ask Windows (with its administrator prompt) to remove the firewall rule again.
 /// Ok(true) = the rule is gone.
+#[cfg_attr(not(windows), allow(dead_code))] // the firewall buttons are Windows-only
 pub fn firewall_remove() -> Result<bool, String> {
     #[cfg(windows)]
     {

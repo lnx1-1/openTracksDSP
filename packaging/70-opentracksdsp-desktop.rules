@@ -1,0 +1,5 @@
+# openTracksDSP 4x4 on a Linux desktop: the person logged in may open the t.racks DSP 4x4 Mini (USB 0168:0821).
+# Install:  sudo cp 70-opentracksdsp-desktop.rules /etc/udev/rules.d/ && sudo udevadm control --reload && sudo udevadm trigger
+# (then unplug and plug the DSP in again)
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0168", ATTRS{idProduct}=="0821", TAG+="uaccess"
+SUBSYSTEM=="usb", ATTRS{idVendor}=="0168", ATTRS{idProduct}=="0821", TAG+="uaccess"

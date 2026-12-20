@@ -1,0 +1,132 @@
+# Builds openTracksDSP for every tagged release and publishes it on GitHub.
+#
+#   1. set the version in Cargo.toml (e.g. 0.2.0) and commit
+#   2. git tag v0.2.0 && git push origin v0.2.0
+#
+# A tag with a dash (v0.2.0-beta.1) becomes a pre-release, which `opentracksdsp-update` skips.
+# "Run workflow" on the Actions tab builds everything without publishing (the files are kept as
+# artifacts of that run), to try a build before tagging.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: The tag matches the version in Cargo.toml
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::tag $GITHUB_REF_NAME, but Cargo.toml says $version: set version = \"${GITHUB_REF_NAME#v}\" first"
+            exit 1
+          fi
+      - run: cargo test --no-default-features
+
+  pi:
+    name: Raspberry Pi and Linux server (headless)
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-unknown-linux-musl,armv7-unknown-linux-musleabihf,x86_64-unknown-linux-musl
+      - uses: Swatinem/rust-cache@v2
+      - name: Zig and cargo-zigbuild (cross-compiling)
+        run: |
+          mkdir -p ~/zig
+          curl -sSfL https://ziglang.org/download/0.13.0/zig-linux-x86_64-0.13.0.tar.xz | tar -xJ -C ~/zig --strip-components=1
+          cargo install cargo-zigbuild --locked
+      - name: Build aarch64, armv7, x86_64
+        run: CARGO_TARGET_DIR=target packaging/build-linux.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pi
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
+  linux-desktop:
+    name: Linux desktop
+    needs: test
+    # the oldest supported runner: the program then also runs on older distributions (glibc 2.35+)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release
+      - name: Pack
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          name=opentracksdsp-$version-desktop-linux-x86_64
+          mkdir -p "stage/$name" dist
+          cp target/release/opentracksdsp packaging/70-opentracksdsp-desktop.rules README.md MANUAL.md "stage/$name/"
+          tar -C stage -czf dist/opentracksdsp-desktop-linux-x86_64.tar.gz "$name"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-desktop
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
+  windows:
+    name: Windows
+    needs: test
+    runs-on: windows-latest
+    env:
+      # the C runtime goes into the exe, so it starts without the Visual C++ runtime installed
+      RUSTFLAGS: -C target-feature=+crt-static
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release
+      - name: Pack
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force stage, dist | Out-Null
+          Copy-Item target/release/opentracksdsp.exe, README.md, MANUAL.md stage/
+          Compress-Archive -Path stage/* -DestinationPath dist/opentracksdsp-windows-x86_64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/*.zip
+          if-no-files-found: error
+
+  publish:
+    name: Publish the release
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [pi, linux-desktop, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Checksums and the installer
+        run: |
+          # install.sh on its own lets a Pi install straight from GitHub (it downloads the rest)
+          cp packaging/install.sh dist/
+          cd dist && sha256sum * > SHA256SUMS && cat SHA256SUMS
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pre=""
+          case "$GITHUB_REF_NAME" in *-*) pre="--prerelease" ;; esac
+          gh release create "$GITHUB_REF_NAME" dist/* --title "openTracksDSP $GITHUB_REF_NAME" --generate-notes $pre
