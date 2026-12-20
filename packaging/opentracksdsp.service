@@ -1,0 +1,34 @@
+[Unit]
+Description=openTracksDSP 4x4 - open controller for the t.racks DSP 4x4 Mini
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=opentracksdsp
+Group=opentracksdsp
+# OPENTRACKSDSP_TOKEN and OPENTRACKSDSP_OPTS (port, HTTPS, ...): edit, then
+#   sudo systemctl restart opentracksdsp
+EnvironmentFile=-/etc/default/opentracksdsp
+ExecStart=/usr/local/bin/opentracksdsp --headless --data /var/lib/opentracksdsp $OPENTRACKSDSP_OPTS
+Restart=always
+RestartSec=3
+# /var/lib/opentracksdsp: sessions, settings, library, certificate
+StateDirectory=opentracksdsp
+StateDirectoryMode=0750
+# sandbox: the program only needs its data folder, the network and the USB device
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+# a small board: keep the controller responsive when something else is busy
+Nice=-5
+
+[Install]
+WantedBy=multi-user.target

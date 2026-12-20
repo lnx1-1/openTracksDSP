@@ -1,0 +1,3 @@
+# openTracksDSP: let the service user open the t.racks DSP 4x4 Mini (USB HID 0168:0821)
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0168", ATTRS{idProduct}=="0821", MODE="0660", GROUP="opentracksdsp"
+SUBSYSTEM=="usb", ATTRS{idVendor}=="0168", ATTRS{idProduct}=="0821", MODE="0660", GROUP="opentracksdsp"
