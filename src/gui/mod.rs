@@ -169,9 +169,19 @@ pub struct App {
     pub now: f64,
 }
 
+/// The window and taskbar icon (assets/icon-256.png, drawn by assets/make_icons.py).
+fn app_icon() -> Arc<egui::IconData> {
+    let img = image::load_from_memory_with_format(include_bytes!("../../assets/icon-256.png"), image::ImageFormat::Png)
+        .map(|i| i.to_rgba8())
+        .unwrap_or_else(|_| image::RgbaImage::new(1, 1));
+    let (width, height) = img.dimensions();
+    Arc::new(egui::IconData { rgba: img.into_raw(), width, height })
+}
+
 pub fn run(engine: Arc<Engine>, web: Option<String>, shot: Option<PathBuf>, start_view: Option<String>) {
     let mut vp = egui::ViewportBuilder::default()
         .with_title("openTracksDSP 4x4")
+        .with_icon(app_icon())
         .with_inner_size([1440.0, 900.0])
         .with_min_inner_size([1180.0, 740.0]);
     if shot.is_some() {

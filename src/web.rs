@@ -192,8 +192,16 @@ fn handle(e: &Engine, token: Option<&str>, mut req: tiny_http::Request) {
         let _ = req.respond(r);
         return;
     }
-    if path == "/favicon.ico" {
-        let _ = req.respond(Response::empty(204));
+    // the icon (assets/, drawn by make_icons.py): browser tab and phone home screen
+    let icon: Option<(&[u8], &str)> = match path.as_str() {
+        "/favicon.ico" => Some((include_bytes!("../assets/icon.ico"), "image/x-icon")),
+        "/icon.svg" => Some((include_bytes!("../assets/icon.svg"), "image/svg+xml")),
+        "/icon-180.png" | "/apple-touch-icon.png" => Some((include_bytes!("../assets/icon-180.png"), "image/png")),
+        _ => None,
+    };
+    if let Some((data, kind)) = icon {
+        let r = Response::from_data(data.to_vec()).with_header(hdr("Content-Type", kind)).with_header(hdr("Cache-Control", "max-age=86400"));
+        let _ = req.respond(r);
         return;
     }
     let host = header(&req, "Host").unwrap_or_default();
