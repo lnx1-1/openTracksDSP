@@ -99,8 +99,19 @@ get_source() {
   [ -x "$src/$APP" ] || die "the archive has no $APP program"
 }
 
-check_binary() { # the program must run on this machine
-  "$1" --version >/dev/null 2>&1 || die "$1 does not run on this machine ($(uname -m)); wrong archive?"
+ver() { "$1" --version 2>/dev/null | head -1; }
+
+check_binary() { # it must be this program, and run on this machine
+  case "$(ver "$1")" in
+    "$APP "*) ;;
+    "") die "$1 does not run on this machine ($(uname -m)); wrong archive?" ;;
+    *) die "$1 is not $NAME" ;;
+  esac
+}
+
+restart_service() { # never stops the script: whether it works is checked by wait_up
+  systemctl reset-failed $APP 2>/dev/null || true
+  systemctl restart $APP 2>/dev/null || true
 }
 
 conf_get() { [ -f "$CONF" ] && sed -n "s/^$1=\"\{0,1\}\([^\"]*\)\"\{0,1\}$/\1/p" "$CONF" | tail -1 || true; }
@@ -165,16 +176,25 @@ show_access() {
   echo "    Logs: journalctl -u $APP -f     Update: sudo $APP-update     Status: systemctl status $APP"
 }
 
+put() { # mode src dest: a new file and a rename, never an overwrite in place (the program may be
+         # running, and bash keeps reading this very script while it updates it)
+  install -m "$1" "$2" "$3.new" && mv -f "$3.new" "$3"
+}
+
 install_files() { # $src -> system
-  say "installing $("$src/$APP" --version) for $(arch)"
+  say "installing $(ver "$src/$APP") for $(arch)"
   id -u $APP >/dev/null 2>&1 || useradd --system --no-create-home --home-dir "$DATA" --shell /usr/sbin/nologin $APP
   getent group dialout >/dev/null && usermod -aG dialout $APP || true   # USB-serial adapters
   mkdir -p "$LIB"
   # keep the running version for --rollback
   [ -x "$BIN" ] && cp -f "$BIN" "$LIB/$APP.prev"
-  install -m 0755 "$src/$APP" "$BIN.new" && mv -f "$BIN.new" "$BIN"
+  put 0755 "$src/$APP" "$BIN"
   # the installer and the update command stay on the system
-  [ "$src/install.sh" -ef "$LIB/install.sh" ] || install -m 0755 "$src/install.sh" "$LIB/install.sh" 2>/dev/null || install -m 0755 "$0" "$LIB/install.sh"
+  if [ -f "$src/install.sh" ]; then
+    [ "$src/install.sh" -ef "$LIB/install.sh" ] || put 0755 "$src/install.sh" "$LIB/install.sh"
+  else
+    [ "$0" -ef "$LIB/install.sh" ] || put 0755 "$0" "$LIB/install.sh"
+  fi
   printf '#!/bin/sh\n# update %s: no argument = newest GitHub release, or a release archive\nexec %s --update "$@"\n' "$NAME" "$LIB/install.sh" >"/usr/local/bin/$APP-update"
   chmod 0755 "/usr/local/bin/$APP-update"
   install -m 0644 "$src/99-$APP.rules" "$RULES"
@@ -198,10 +218,10 @@ case "$mode" in
     exit 0 ;;
   rollback)
     [ -x "$LIB/$APP.prev" ] || die "no earlier version to go back to"
-    say "going back to $("$LIB/$APP.prev" --version 2>/dev/null || echo 'the earlier version')"
+    say "going back to $(ver "$LIB/$APP.prev")"
     cp -f "$BIN" "$LIB/$APP.rolledback" 2>/dev/null || true
-    install -m 0755 "$LIB/$APP.prev" "$BIN"
-    systemctl restart $APP
+    put 0755 "$LIB/$APP.prev" "$BIN"
+    restart_service
     PORT="$(conf_get OPENTRACKSDSP_OPTS | sed -n 's/.*--bind [^ ]*:\([0-9]*\).*/\1/p')"
     conf_get OPENTRACKSDSP_OPTS | grep -q -- --https && TLS=1 || TLS=0
     wait_up && say "running again" || warn "it does not answer; see: journalctl -u $APP -n 50"
@@ -213,22 +233,22 @@ esac
 [ "$mode" = update ] && [ ! -x "$BIN" ] && die "$NAME is not installed yet: run install.sh"
 get_source
 check_binary "$src/$APP"
-old_version="$([ -x "$BIN" ] && "$BIN" --version 2>/dev/null || true)"
+old_version="$([ -x "$BIN" ] && ver "$BIN" || true)"
 
 install_files
 write_conf
 systemctl enable $APP >/dev/null 2>&1
-systemctl restart $APP
+restart_service
 
 if wait_up; then
-  [ -n "$old_version" ] && say "updated: $old_version -> $("$BIN" --version)"
+  [ -n "$old_version" ] && say "updated: $old_version -> $(ver "$BIN")"
   show_access
 else
   warn "the new version does not answer on port ${PORT:-8080}"
   if [ -n "$old_version" ] && [ -x "$LIB/$APP.prev" ]; then
     warn "going back to $old_version"
-    install -m 0755 "$LIB/$APP.prev" "$BIN"
-    systemctl restart $APP
+    put 0755 "$LIB/$APP.prev" "$BIN"
+    restart_service
     wait_up && say "$old_version is running again" || true
   fi
   journalctl -u $APP -n 20 --no-pager 2>/dev/null || true
