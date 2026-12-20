@@ -98,6 +98,11 @@ read. **HTTPS** (Settings, or `--https`): the app makes a self-signed certificat
 (`tls-cert.pem` / `tls-key.pem` in the data folder, renewed when an address changes). Browsers warn once about a
 self-signed certificate: choose *Advanced → continue*. MCP clients then need `https://…/mcp` and must accept the
 certificate.
+**Protection against other web sites:** in a browser, only this program's own page may use the API. Changes sent by
+another site open in the same browser are refused (403), and without a token the API answers only to IP addresses,
+`localhost`, `.local` names and names without a dot, so a borrowed domain that points at the controller
+(DNS rebinding) gets nowhere. Scripts and AI agents are not browsers and are not affected. To use another name
+(e.g. `dsp.home.lan`), set a token.
 
 ## Level meters
 

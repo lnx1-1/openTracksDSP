@@ -115,6 +115,10 @@ installer puts the old one back by itself.
 Everyday commands: `systemctl status opentracksdsp`, `journalctl -u opentracksdsp -f` (log),
 `sudo nano /etc/default/opentracksdsp` (token, port, more options), then `sudo systemctl restart opentracksdsp`.
 
+**Slow to answer over Wi-Fi?** Pi OS turns on Wi-Fi power saving, which makes a headless Pi react late. Turn it off
+for the Wi-Fi connection (its name: `nmcli -t -f NAME connection show`):
+`sudo nmcli connection modify "<name>" wifi.powersave 2`, then reboot.
+
 The program writes to the SD card only when something changed, and replaces files in one step, so pulling the
 power doesn't leave a half-written file.
 
