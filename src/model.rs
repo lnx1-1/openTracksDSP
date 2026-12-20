@@ -552,6 +552,7 @@ mod tests {
 
 /// Apply every setting that differs between `before` and `after` onto `cur` (which may have
 /// changed meanwhile, e.g. read from the unit); settings this frame did not touch keep `cur`'s value.
+#[cfg_attr(not(feature = "desktop"), allow(dead_code))]
 pub fn merge_changes(before: &DspState, after: &DspState, cur: &mut DspState) {
     fn walk(b: &serde_json::Value, a: &serde_json::Value, c: &mut serde_json::Value) {
         match (b, a) {

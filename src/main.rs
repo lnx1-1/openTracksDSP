@@ -156,7 +156,8 @@ fn main() {
     if opt.headless {
         println!("opentracksdsp running headless. Open {}://{}/ in a browser.", web::scheme(), web_addr.unwrap_or_default());
         loop {
-            std::thread::sleep(std::time::Duration::from_secs(30));
+            // written only when something changed, so a short interval costs nothing
+            std::thread::sleep(std::time::Duration::from_secs(5));
             engine.save_last();
         }
     }
