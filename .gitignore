@@ -1,0 +1,9 @@
+target/
+dist/
+opendsp-data/
+opentracksdsp-data/
+# scratch screenshots (README pictures are in docs/screenshots)
+shots/
+# REW's own API spec (REW serves it at http://127.0.0.1:4735/doc.json)
+docs/rew-api-doc.json
+*.tmp

@@ -1,0 +1,43 @@
+[package]
+name = "opentracksdsp"
+version = "0.1.0"
+edition = "2021"
+description = "openTracksDSP 4x4 — open controller for the t.racks DSP 4x4 Mini (USB 0168:0821): desktop window, web interface, REST API and MCP for AI agents"
+
+[[bin]]
+name = "opentracksdsp"
+path = "src/main.rs"
+
+[features]
+# The desktop window. Build without it for a small headless bridge (e.g. a Raspberry Pi):
+#   cargo build --release --no-default-features
+default = ["desktop"]
+desktop = ["dep:eframe", "dep:egui", "dep:image"]
+
+[dependencies]
+eframe = { version = "0.32", default-features = false, features = ["default_fonts", "glow", "wayland", "x11"], optional = true }
+egui = { version = "0.32", optional = true }
+image = { version = "0.25", default-features = false, features = ["png"], optional = true }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tiny_http = { version = "0.12", features = ["ssl-rustls"] }
+rcgen = "0.13"
+serialport = { version = "4", default-features = false }
+
+[target.'cfg(windows)'.dependencies]
+hidapi = { version = "2", default-features = false, features = ["windows-native"] }
+
+# Linux (Raspberry Pi): hidapi's own hidraw backend in Rust, so no libudev is needed and the
+# binary can be fully static (musl) and cross-built for ARM.
+[target.'cfg(target_os = "linux")'.dependencies]
+hidapi = { version = "2", default-features = false, features = ["linux-native-basic-udev"] }
+
+[target.'cfg(not(any(windows, target_os = "linux")))'.dependencies]
+hidapi = "2"
+
+[profile.release]
+opt-level = 3
+# small binaries for the Pi (strip symbols, one codegen unit, thin LTO)
+strip = true
+codegen-units = 1
+lto = "thin"
