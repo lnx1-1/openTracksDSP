@@ -24,7 +24,7 @@ jobs:
     name: Test
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: The tag matches the version in Cargo.toml
@@ -42,7 +42,7 @@ jobs:
     needs: test
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-unknown-linux-musl,armv7-unknown-linux-musleabihf,x86_64-unknown-linux-musl
@@ -54,7 +54,7 @@ jobs:
           cargo install cargo-zigbuild --locked
       - name: Build aarch64, armv7, x86_64
         run: CARGO_TARGET_DIR=target packaging/build-linux.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: pi
           path: dist/*.tar.gz
@@ -66,7 +66,7 @@ jobs:
     # the oldest supported runner: the program then also runs on older distributions (glibc 2.35+)
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - run: cargo build --release
@@ -77,7 +77,7 @@ jobs:
           mkdir -p "stage/$name" dist
           cp target/release/opentracksdsp packaging/70-opentracksdsp-desktop.rules README.md MANUAL.md "stage/$name/"
           tar -C stage -czf dist/opentracksdsp-desktop-linux-x86_64.tar.gz "$name"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: linux-desktop
           path: dist/*.tar.gz
@@ -91,7 +91,7 @@ jobs:
       # the C runtime goes into the exe, so it starts without the Visual C++ runtime installed
       RUSTFLAGS: -C target-feature=+crt-static
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - run: cargo build --release
@@ -101,20 +101,20 @@ jobs:
           New-Item -ItemType Directory -Force stage, dist | Out-Null
           Copy-Item target/release/opentracksdsp.exe, README.md, MANUAL.md stage/
           Compress-Archive -Path stage/* -DestinationPath dist/opentracksdsp-windows-x86_64.zip
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: windows
           path: dist/*.zip
           if-no-files-found: error
 
   publish:
-    name: Publish the release
-    if: startsWith(github.ref, 'refs/tags/')
+    # a test run (Run workflow) collects the files too, but publishes nothing
+    name: Collect the files and publish the release
     needs: [pi, linux-desktop, windows]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
@@ -124,6 +124,7 @@ jobs:
           cp packaging/install.sh dist/
           cd dist && sha256sum * > SHA256SUMS && cat SHA256SUMS
       - name: Create the GitHub release
+        if: startsWith(github.ref, 'refs/tags/')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
