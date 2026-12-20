@@ -275,7 +275,7 @@ let loginP=null,loginNo=0;
 function login(){if(loginP)return loginP;
  if(Date.now()-loginNo<15000)return Promise.resolve(false);
  const again=!!TOKEN;
- loginP=ask('Token needed',again?'That token was not accepted. Enter the token set in the controller\'s Settings → Web interface.':'This controller asks for a token. Enter the token set in its Settings → Web interface. It is kept in this browser.','Connect',{input:'',max:200,pw:true})
+ loginP=ask('Token needed',(again?'That token was not accepted. ':'This controller asks for a token. ')+'It is set in the program\'s Settings → Web interface, or on a Raspberry Pi in /etc/default/opentracksdsp (the installer showed it). It is kept in this browser.','Connect',{input:'',max:200,pw:true})
   .then(t=>{loginP=null;if(t==null||!t.trim()){loginNo=Date.now();return false}setToken(t.trim());poll(true);return true});
  return loginP}
 async function api(path,body,method){const go=()=>fetch(path,{method:method||(body!==undefined?'POST':'GET'),headers:H,body:body!==undefined?JSON.stringify(body):undefined});

@@ -99,7 +99,6 @@ fn json_resp(code: u16, v: &Value) -> Response<std::io::Cursor<Vec<u8>>> {
     Response::from_string(serde_json::to_string(v).unwrap_or_default())
         .with_status_code(code)
         .with_header(hdr("Content-Type", "application/json"))
-        .with_header(hdr("Access-Control-Allow-Origin", "*"))
         .with_header(hdr("Cache-Control", "no-store"))
 }
 
@@ -108,6 +107,39 @@ fn authorized(req: &tiny_http::Request, token: Option<&str>) -> bool {
     let bearer = format!("Bearer {t}");
     req.headers().iter().any(|h| h.field.equiv("Authorization") && h.value.as_str() == bearer)
         || req.url().split('?').nth(1).is_some_and(|q| q.split('&').any(|kv| kv.strip_prefix("token=").is_some_and(|v| url_decode(v) == t)))
+}
+
+fn header(req: &tiny_http::Request, name: &'static str) -> Option<String> {
+    req.headers().iter().find(|h| h.field.equiv(name)).map(|h| h.value.as_str().to_string())
+}
+
+/// The host part of a Host header ("192.168.1.5:8080", "[::1]:8080", "pi.local").
+fn host_only(host: &str) -> &str {
+    let h = host.trim();
+    if let Some(rest) = h.strip_prefix('[') {
+        return rest.split(']').next().unwrap_or("");
+    }
+    h.rsplit_once(':').map_or(h, |(a, p)| if p.chars().all(|c| c.is_ascii_digit()) { a } else { h })
+}
+
+/// An address or a name that can only mean a device on this network: an IP address,
+/// localhost, a .local (mDNS) or .localhost name, or a plain name without dots.
+fn local_host(host: &str) -> bool {
+    let h = host_only(host).trim_end_matches('.').to_ascii_lowercase();
+    !h.is_empty()
+        && (h.parse::<std::net::IpAddr>().is_ok()
+            || h == "localhost"
+            || h.ends_with(".localhost")
+            || h.ends_with(".local")
+            || !h.contains('.'))
+}
+
+/// No Origin header (not a browser, or the same page) or an Origin naming this very host.
+fn same_origin(origin: Option<&str>, host: &str) -> bool {
+    match origin {
+        None => true,
+        Some(o) => o.split_once("://").is_some_and(|(_, rest)| rest.trim_end_matches('/').eq_ignore_ascii_case(host.trim())),
+    }
 }
 
 /// %xx and + decoding for a query value.
@@ -148,12 +180,10 @@ fn handle(e: &Engine, token: Option<&str>, mut req: tiny_http::Request) {
     let query = url.split('?').nth(1).unwrap_or("").to_string();
     let method = req.method().clone();
 
+    // No CORS headers: only this program's own page may use the API from a browser. Other
+    // programs (scripts, AI agents) are not browsers and are not affected.
     if method == Method::Options {
-        let r = Response::empty(204)
-            .with_header(hdr("Access-Control-Allow-Origin", "*"))
-            .with_header(hdr("Access-Control-Allow-Headers", "Content-Type, Authorization, Mcp-Session-Id, Mcp-Protocol-Version"))
-            .with_header(hdr("Access-Control-Allow-Methods", "GET, POST, PUT, OPTIONS"));
-        let _ = req.respond(r);
+        let _ = req.respond(Response::empty(204));
         return;
     }
     if path == "/" || path == "/index.html" {
@@ -164,6 +194,19 @@ fn handle(e: &Engine, token: Option<&str>, mut req: tiny_http::Request) {
     }
     if path == "/favicon.ico" {
         let _ = req.respond(Response::empty(204));
+        return;
+    }
+    let host = header(&req, "Host").unwrap_or_default();
+    // Another web site open in the same browser must not change the unit (cross-site requests)…
+    if method != Method::Get && !same_origin(header(&req, "Origin").as_deref(), &host) {
+        let _ = req.respond(json_resp(403, &json!({"error": "requests from another web site are refused"})));
+        return;
+    }
+    // …nor reach it through a borrowed domain name that points at this address (DNS rebinding).
+    // With a token that is harmless; without one, only addresses and local names are accepted.
+    if token.is_none() && !local_host(&host) {
+        let _ = req.respond(json_resp(403, &json!({"error": format!(
+            "the name '{host}' is refused while no token is set (protection against DNS rebinding): open it by its IP address or a .local name, or set a token")})));
         return;
     }
     if !authorized(&req, token) {
@@ -185,7 +228,7 @@ fn handle(e: &Engine, token: Option<&str>, mut req: tiny_http::Request) {
             match out {
                 Some(v) => json_resp(200, &v),
                 None => {
-                    let _ = req.respond(Response::empty(202).with_header(hdr("Access-Control-Allow-Origin", "*")));
+                    let _ = req.respond(Response::empty(202));
                     return;
                 }
             }
@@ -273,6 +316,22 @@ fn handle(e: &Engine, token: Option<&str>, mut req: tiny_http::Request) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn origin_and_host_checks() {
+        assert!(same_origin(None, "192.168.1.5:8080"));
+        assert!(same_origin(Some("http://192.168.1.5:8080"), "192.168.1.5:8080"));
+        assert!(same_origin(Some("https://opentracksdsp.local:8080"), "opentracksdsp.local:8080"));
+        assert!(!same_origin(Some("https://evil.example"), "192.168.1.5:8080"));
+        assert!(!same_origin(Some("null"), "192.168.1.5:8080"));
+        assert!(!same_origin(Some("http://192.168.1.5:8081"), "192.168.1.5:8080"));
+        for ok in ["127.0.0.1:8080", "[::1]:8080", "192.168.1.5", "localhost:8080", "opentracksdsp.local:8080", "opentracksdsp", "pi.localhost"] {
+            assert!(local_host(ok), "{ok}");
+        }
+        for bad in ["evil.example:8080", "rebind.attacker.com", ""] {
+            assert!(!local_host(bad), "{bad}");
+        }
+    }
 
     fn get(addr: &str, path: &str) -> Option<u16> {
         use std::io::Write;
