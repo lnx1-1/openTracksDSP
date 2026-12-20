@@ -1,0 +1,1327 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>openTracksDSP 4×4</title>
+<style>
+:root{--bg0:#0c0e11;--bg1:#131519;--bg2:#1a1d22;--bg3:#23272e;--bg4:#2d323a;--line:#262a31;--line2:#333841;
+--t1:#e4e7eb;--t2:#a3a9b2;--t3:#6c737d;--t4:#4a5058;--acc:#5ba4f5;--ok:#46c07f;--warn:#e9a83b;--bad:#ec554e;--mute:#d95a4a;--solo:#e3c045}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg0);color:var(--t1);font:13px/1.35 "Segoe UI",system-ui,-apple-system,Inter,Roboto,sans-serif;
+ display:grid;grid-template-rows:50px minmax(0,1fr) auto;overflow:hidden;-webkit-font-smoothing:antialiased}
+.num,.mono{font-variant-numeric:tabular-nums}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:var(--bg3);border:1px solid var(--line2);border-radius:6px;padding:4px 10px;color:var(--t1)}
+button:hover{background:var(--bg4)}
+button.primary{background:var(--acc);border-color:var(--acc);color:#08131f;font-weight:600}
+button.ghost{background:transparent;border-color:transparent;color:var(--t2)}button.ghost:hover{background:var(--bg3);color:var(--t1)}
+input,select,textarea{background:var(--bg1);border:1px solid var(--line2);border-radius:6px;padding:4px 8px;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--acc)}
+.cap{font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--t3);font-weight:600}
+/* top bar */
+header{display:flex;align-items:center;gap:10px;padding:0 14px;background:var(--bg0);border-bottom:1px solid var(--line);min-width:0}
+.brand{display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px;white-space:nowrap}.brand small{color:var(--t3);font-weight:400}
+.pill{display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 12px;border-radius:15px;background:var(--bg2);border:1px solid var(--line);white-space:nowrap;cursor:pointer;max-width:340px;overflow:hidden}
+.pill:hover{background:var(--bg3)}.pill .sub{color:var(--t3)}.pill b{font-weight:600}
+.dot{width:8px;height:8px;border-radius:50%;flex:none}
+.pulse{animation:pulse 2s infinite}@keyframes pulse{50%{opacity:.45}}
+.spacer{flex:1}
+.seg{display:inline-flex;background:var(--bg1);border:1px solid var(--line2);border-radius:7px;padding:2px;gap:2px}
+.seg button{border:0;background:transparent;color:var(--t2);padding:3px 12px;border-radius:5px}
+.seg button.on{background:var(--bg4);color:var(--t1);font-weight:600}
+.seg button:hover:not(.on){color:var(--t1)}
+.iconbtn{width:30px;height:30px;padding:0;display:grid;place-items:center;background:transparent;border:0;color:var(--t2)}
+.iconbtn:disabled{color:var(--t4);cursor:default;background:transparent}
+button:disabled:not(.iconbtn){opacity:.45;cursor:default}
+.busy{color:var(--t3);font-size:12px}
+/* editor */
+#editor{display:flex;flex-direction:column;min-height:0;padding:12px 14px 10px}
+#edhead{display:flex;align-items:center;gap:10px;height:34px;margin-bottom:8px}
+#edhead h1{font-size:18px;font-weight:600;margin:0;white-space:nowrap}#edhead .sub{color:var(--t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#edtabs{position:absolute;left:50%;transform:translateX(-50%)}
+#edbody{flex:1;min-height:0;display:flex;gap:12px}
+.panel{background:var(--bg1);border:1px solid var(--line);border-radius:10px;position:relative;min-width:0}
+.graph{flex:1;min-height:0}.graph canvas{width:100%;height:100%;display:block;touch-action:none}
+.insp{width:300px;flex:none;display:flex;flex-direction:column}
+.ibody{flex:1;overflow:auto;padding:14px}
+.ifoot{border-top:1px solid var(--line);padding:10px 14px;display:flex;gap:6px;flex-wrap:wrap}
+.ititle{font-size:14px;font-weight:600;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.frow{display:grid;grid-template-columns:78px 1fr;align-items:center;min-height:32px;gap:8px}
+.frow>label{color:var(--t2)}
+.frow input,.frow select{width:150px;text-align:center}
+.frow select{text-align:left}
+.hint{color:var(--t3);font-size:12px;margin-top:12px}
+.flist{margin-top:16px}
+.fitem{display:grid;grid-template-columns:24px 1fr auto;gap:8px;align-items:center;padding:5px 6px;border-radius:6px;cursor:pointer;color:var(--t2)}
+.fitem:hover{background:var(--bg2)}.fitem.on{background:var(--bg3);color:var(--t1)}
+.fitem .chip{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:700;color:#0b0d10}
+.fitem .chip.off{background:transparent!important;border:1.5px solid var(--t4);color:var(--t3)}
+.fitem .v{font-size:12px;color:var(--t3);text-align:right}
+.cards{flex:1;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;align-content:start;overflow:auto}
+.card{background:var(--bg1);border:1px solid var(--line);border-radius:10px;padding:14px}
+.card .cap{margin-bottom:10px}
+.tog{display:flex;flex-wrap:wrap;gap:6px}
+.tog button{min-width:44px}.tog button.on{background:color-mix(in srgb,var(--c,var(--acc)) 28%,var(--bg3));border-color:var(--c,var(--acc))}
+.minibar{height:3px;border-radius:2px;background:var(--bg3);margin-top:3px;overflow:hidden}.minibar i{display:block;height:100%;background:var(--ok)}
+/* console */
+#console{display:flex;gap:6px;padding:8px 12px 10px;border-top:1px solid var(--line);background:var(--bg0);height:340px;overflow-x:auto}
+.cgrp{display:flex;flex-direction:column;min-width:0}
+.ccap{height:20px;display:flex;align-items:center;gap:10px}
+.ccap .ms{margin-left:auto;font-size:11px;color:var(--t3);display:flex;align-items:center;gap:6px;white-space:nowrap}
+.strips{display:flex;gap:6px;flex:1;min-height:0}
+.strip{width:142px;flex:none;background:var(--bg1);border:1px solid var(--line);border-radius:8px;display:flex;flex-direction:column;overflow:hidden}
+.strip.sel{border-color:var(--line2);background:var(--bg2);box-shadow:0 0 0 1px var(--c) inset}
+.shead{height:28px;display:flex;align-items:center;gap:6px;padding:0 8px;border-top:3px solid var(--c);cursor:pointer;white-space:nowrap;overflow:hidden}
+.shead .id{color:var(--c);font-weight:700}.shead .nm{font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.shead .wd{margin-left:auto}
+.srow{height:22px;display:flex;align-items:center;gap:6px;padding:0 8px;font-size:11px;cursor:pointer;color:var(--t2)}
+.srow:hover{background:var(--bg3)}.srow .k{color:var(--t3);width:48px;flex:none;font-size:10.5px;letter-spacing:.04em}
+.srow .v{margin-left:auto;font-variant-numeric:tabular-nums;white-space:nowrap}.srow .v.off{color:var(--t4)}
+.srow canvas{flex:1;height:16px;min-width:0}
+.led{width:6px;height:6px;border-radius:50%;background:var(--bg4)}.led.on{background:var(--warn);box-shadow:0 0 6px var(--warn)}
+.fm{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:18px 1fr;padding:4px 8px 0;gap:0 6px}
+.fm .gv{font-size:12px;font-weight:600}.fm .pv{font-size:11px;color:var(--t2);text-align:right;cursor:pointer}
+.fader{position:relative;cursor:ns-resize;touch-action:none}
+.fader .trk{position:absolute;left:50%;top:6px;bottom:6px;width:4px;margin-left:-2px;background:var(--bg3);border-radius:2px}
+.fader .fill{position:absolute;left:50%;bottom:6px;width:4px;margin-left:-2px;border-radius:2px;opacity:.55}
+.fader .knob{position:absolute;left:50%;width:30px;height:12px;margin:-6px 0 0 -15px;border-radius:3px;background:linear-gradient(#5b616b,#3a3f47);border:1px solid #6b727c;box-shadow:0 1px 3px #0008}
+.fader .knob:after{content:"";position:absolute;left:4px;right:4px;top:5px;height:1px;background:#e4e7eb}
+.fader .zero{position:absolute;left:8px;right:8px;height:1px;background:var(--t4)}
+.meter{position:relative;cursor:pointer}.meter canvas{position:absolute;inset:0;width:100%;height:100%}
+.sbtn{display:flex;gap:6px;justify-content:center;padding:6px 0 8px}
+.sbtn button{width:30px;height:22px;padding:0;font-size:11px;font-weight:600;color:var(--t2)}
+.sbtn button.m.on{background:var(--mute);border-color:var(--mute);color:#fff}
+.sbtn button.s.on{background:var(--solo);border-color:var(--solo);color:#1a1400}
+.sbtn button.p.on{background:var(--acc);border-color:var(--acc);color:#08131f}
+.arrow{width:16px;display:grid;place-items:center;color:var(--t4);padding-top:20px}
+#routing{width:176px;flex:none;display:flex;flex-direction:column}
+.rbox{flex:1;background:var(--bg1);border:1px solid var(--line);border-radius:8px;display:flex;flex-direction:column;padding:10px}
+.rgrid{flex:1;display:grid;grid-template-columns:18px repeat(4,1fr);align-content:center;row-gap:6px}
+.rgrid .h{text-align:center;font-size:11px;font-weight:600;color:var(--t2);line-height:1.1}.rgrid .h small{display:block;font-weight:400;color:var(--t4);font-size:9.5px;overflow:hidden;white-space:nowrap}
+.rgrid .r{font-weight:700;font-size:12px;display:grid;place-items:center}
+.rdot{width:18px;height:18px;border-radius:50%;border:1.5px solid var(--t4);margin:4px auto;cursor:pointer}
+.rdot:hover{border-color:var(--t2)}.rdot.on{border:0}
+/* popovers, toasts */
+#calM{position:fixed;inset:0;z-index:30;background:#0008;display:flex;align-items:center;justify-content:center}
+.cbox{box-sizing:border-box;background:var(--bg2);border:1px solid var(--line2);border-radius:12px;box-shadow:0 16px 50px #000b;padding:16px 18px;width:700px;max-height:calc(100vh - 40px);overflow:auto}
+.csteps{display:flex;margin:14px 0 12px;position:relative}.csteps:before{content:'';position:absolute;left:7%;right:7%;top:10px;border-top:1px solid var(--line2)}
+.cst{flex:1;text-align:center;font-size:11.5px;color:var(--t3);cursor:pointer;position:relative}.cst i{display:block;width:20px;height:20px;line-height:20px;margin:0 auto 5px;border-radius:50%;background:var(--bg2);border:1px solid var(--line2);font-style:normal;font-weight:600;font-size:11px}
+.cst.done i{background:var(--bg4);color:var(--t1)}.cst.on{color:var(--t1)}.cst.on i{background:var(--acc);border-color:var(--acc);color:#0e1013}.cst.off{cursor:default}
+.cbox .sec{margin:14px 0 6px}.cbox .crow{flex-wrap:nowrap}
+.cgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:6px}.ccard{border:1px solid var(--line2);border-radius:7px;padding:8px 11px;cursor:pointer;background:var(--bg1)}
+.ccard:hover{background:var(--bg2)}.ccard.on{border-color:var(--acc);background:var(--bg3)}.ccard b{display:block;font-size:12.5px}.ccard span{display:block;font-size:11px;color:var(--t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px}
+.crow{min-height:30px;margin:2px 0;gap:8px}.chold{display:flex;align-items:center;gap:8px;background:var(--bg3);border-radius:6px;padding:6px 10px;margin-bottom:8px}
+.cstat{display:flex;align-items:center;gap:8px;min-height:24px;margin-top:10px}.cfoot{border-top:1px solid var(--line);padding-top:10px;margin-top:8px}
+.spin{width:12px;height:12px;border:2px solid var(--line2);border-top-color:var(--acc);border-radius:50%;animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+#calPill b{font-weight:600}
+.cbox .sub{color:var(--t3);font-size:11.5px}
+.pop{position:fixed;z-index:20;background:var(--bg2);border:1px solid var(--line2);border-radius:10px;box-shadow:0 12px 40px #000a;padding:14px;width:380px;max-height:calc(100vh - 70px);overflow:auto}
+.pop h3{margin:0 0 10px;font-size:14px}
+.pop .sec{margin:14px 0 6px}
+.slots{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.slot{padding:5px 8px;border-radius:6px;background:var(--bg1);border:1px solid var(--line);cursor:pointer;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:12px}
+.slot:hover{border-color:var(--line2);background:var(--bg3)}.slot.cur{border-color:var(--acc)}.slot.empty{color:var(--t4)}
+.slot b{color:var(--t3);font-weight:600;margin-right:4px}
+.kv{display:grid;grid-template-columns:1fr auto;gap:2px 10px;font-size:12px;color:var(--t2)}.kv span:nth-child(2n){text-align:right;color:var(--t1)}
+.log{font:11px ui-monospace,Consolas,monospace;color:var(--t3);max-height:120px;overflow:auto;white-space:pre-wrap;background:var(--bg1);border-radius:6px;padding:6px 8px}
+.wi{display:flex;gap:8px;padding:7px 8px;border-radius:6px;cursor:pointer}.wi:hover{background:var(--bg3)}
+code{font:12px ui-monospace,Consolas,monospace;background:var(--bg1);padding:1px 5px;border-radius:4px}
+#toasts{position:fixed;left:50%;transform:translateX(-50%);bottom:356px;display:flex;flex-direction:column;gap:6px;align-items:center;z-index:30;pointer-events:none}
+.toast{background:var(--bg3);border:1px solid var(--line2);border-radius:8px;padding:7px 14px;box-shadow:0 6px 20px #0008;animation:fade 3.2s forwards}
+@keyframes fade{0%{opacity:0;transform:translateY(6px)}8%{opacity:1;transform:none}85%{opacity:1}100%{opacity:0}}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.toast.ok{border-color:color-mix(in srgb,var(--ok) 60%,var(--line2));display:flex;gap:8px;align-items:center}.toast.ok:before{content:'✓';color:var(--ok);font-weight:700}
+/* modal dialogs */
+#modal{position:fixed;inset:0;z-index:40;background:#000a;display:flex;align-items:center;justify-content:center}
+#modal .mbox{width:420px;max-width:calc(100vw - 32px);background:var(--bg2);border:1px solid var(--line2);border-radius:12px;box-shadow:0 18px 60px #000c;padding:18px 20px}
+#modal h3{margin:0 0 8px;font-size:15px}#modal p{margin:0 0 14px;color:var(--t2)}
+#modal .mfoot{display:flex;gap:8px;justify-content:flex-end;align-items:center}#modal .mfoot .hint{margin:0 auto 0 0}
+#modal input{width:100%;margin-bottom:14px}
+button.danger{background:var(--bad);border-color:var(--bad);color:#fff;font-weight:600}
+/* preset slots: pick, then save */
+.slot.pick{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,var(--bg1))}
+.slot{position:relative}.slot .ld{display:none;position:absolute;right:3px;top:2px;bottom:2px;padding:0 6px;font-size:11px;border-radius:4px}
+.slot:hover .ld,.slot.pick .ld{display:block}
+.sess{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:6px;cursor:pointer}.sess:hover{background:var(--bg3)}
+.sess b{font-weight:500}.sess small{color:var(--t3);display:block}.sess .x{margin-left:auto;visibility:hidden}.sess:hover .x{visibility:visible}
+.sess .pt{margin-left:auto;visibility:hidden;font-size:11.5px;padding:2px 8px}.sess .pt+.x{margin-left:0}.sess:hover .pt{visibility:visible}
+#modal .pgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px 12px;margin:4px 0 16px}#modal .pgrid label{display:flex;gap:6px;align-items:center;cursor:pointer}#modal .pgrid input{width:auto;margin:0}
+.libi{display:flex;align-items:center;gap:8px;padding:4px 6px;border-radius:6px}.libi:hover{background:var(--bg3)}.libi span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.libi small{color:var(--t4);font-size:10.5px}.libi button{padding:2px 10px;font-size:12px}.libi .x{padding:2px 6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}.chips button{border-radius:12px;padding:2px 10px;font-size:11.5px}.chips button.on{background:var(--acc);border-color:var(--acc);color:#08131f}
+button.libbtn{display:inline-flex;gap:6px;align-items:center;border-radius:13px;padding:3px 12px;color:var(--t2)}
+/* sliders */
+.sl{margin:4px 0 10px;user-select:none}.slh{display:flex;justify-content:space-between;color:var(--t2);margin-bottom:5px}.slh span{color:var(--t1);font-variant-numeric:tabular-nums}
+.slt{position:relative;height:18px;cursor:ew-resize;touch-action:none}
+.slt:before{content:'';position:absolute;left:0;right:0;top:8px;height:3px;border-radius:2px;background:var(--bg3)}
+.slt .f{position:absolute;left:0;top:8px;height:3px;border-radius:2px;background:var(--c,var(--acc));opacity:.7}
+.slt .d{position:absolute;top:5px;width:1px;height:9px;background:var(--t4)}
+.slt .k{position:absolute;top:2px;width:10px;height:15px;margin-left:-5px;border-radius:3px;background:linear-gradient(#e4e7eb,#a3a9b2);box-shadow:0 1px 3px #0009}
+.slt:hover .k{background:#fff}
+button.mini{height:22px;padding:0 8px;font-size:11.5px;margin-left:6px}
+.slv{cursor:text;border-bottom:1px dashed transparent}.slv:hover{border-bottom-color:var(--t3)}
+input.slin{width:90px;padding:0 6px;height:20px;text-align:right}
+.fader.keyed .knob{outline:2px solid var(--c);outline-offset:2px}
+/* power toggles (band bypass) */
+.pw{width:22px;height:22px;padding:0;border-radius:50%;display:grid;place-items:center;background:transparent;border:1px solid var(--line2);color:var(--t4)}
+.pw.on{color:var(--c,var(--acc));border-color:color-mix(in srgb,var(--c,var(--acc)) 60%,transparent)}.pw:hover{background:var(--bg3)}
+.fitem{grid-template-columns:24px 1fr auto 24px}
+/* delay page */
+.dlp{flex:1;display:flex;flex-direction:column;padding:12px 14px;min-width:0}
+.dlhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.dlax{display:grid;grid-template-columns:170px 1fr;height:18px;font-size:10.5px;color:var(--t3)}.dlax>div{position:relative}.dlax>div>span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+#dlLanes{flex:1;display:flex;flex-direction:column;justify-content:center;position:relative;min-height:0}
+.dlane{display:grid;grid-template-columns:170px 1fr;align-items:center;flex:1;max-height:86px;border-radius:7px;cursor:ew-resize;touch-action:none}
+.dlane:hover{background:#16191d}.dlane.sel{background:var(--bg2)}
+.dlbl{padding-left:10px}.dlbl b{font-weight:600}.dlbl .n{color:var(--t3);margin-left:6px}
+.badge{display:inline-block;margin-top:4px;padding:1px 8px;border-radius:9px;font-size:10.5px;font-weight:600;color:var(--ok);background:color-mix(in srgb,var(--ok) 16%,transparent)}
+.dtrk{position:relative;height:100%;margin-right:24px}
+.dtrk .ln{position:absolute;left:0;right:0;top:50%;height:2px;background:var(--bg3)}
+.dtrk .bar{position:absolute;left:0;top:calc(50% - 2px);height:4px;border-radius:2px;opacity:.55}
+.dtrk .pk{position:absolute;top:50%;width:12px;height:30px;margin:-15px 0 0 -6px;border-radius:4px;border:1px solid var(--bg0)}
+.dlane.sel .pk{outline:2px solid var(--t1)}
+.dtrk .vl{position:absolute;top:calc(50% - 26px);font:11px ui-monospace,Consolas,monospace;color:var(--t2);white-space:nowrap}
+.dtrk .br{position:absolute;top:calc(50% + 14px);height:6px;border:1px solid var(--t4);border-top:0}
+.dgrid{position:absolute;inset:0 24px 0 170px;pointer-events:none}.dgrid i{position:absolute;top:0;bottom:0;width:1px;background:#1a1d22}.dgrid i.z{background:#3c424c}.dgrid i.first{background:none;border-left:1px dashed color-mix(in srgb,var(--ok) 55%,transparent)}
+/* right-click menu */
+.cmenu{position:fixed;z-index:35;background:var(--bg2);border:1px solid var(--line2);border-radius:8px;box-shadow:0 12px 40px #000a;padding:4px;min-width:200px;max-height:calc(100vh - 20px);overflow:auto}
+.cmenu .mi{padding:5px 10px;border-radius:5px;cursor:pointer;display:flex;gap:8px}.cmenu .mi:hover{background:var(--bg4)}.cmenu .mi .ck{width:12px;color:var(--acc)}
+.cmenu .mh{padding:6px 10px 2px;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--t3)}.cmenu hr{border:0;border-top:1px solid var(--line2);margin:4px 0}
+/* Live page: big faders, mute and solo only */
+#live{display:none;flex-direction:column;min-height:0;padding:10px 16px 14px;gap:8px}
+body.live #editor,body.live #console{display:none}body.live #live{display:flex}
+.lvhead{display:flex;align-items:center;gap:12px;min-height:28px}.lvhead h1{font-size:19px;margin:0;font-weight:600}.lvhead .sub{color:var(--t3)}
+.lvgrid{flex:1;min-height:0;display:flex;gap:28px;justify-content:center}
+.lvgrp{display:flex;flex-direction:column;gap:6px;min-height:0}.lvcols{flex:1;min-height:0;display:flex;gap:10px}
+.lvc{width:clamp(84px,10.5vw,170px);background:var(--bg1);border:1px solid var(--line);border-top:3px solid var(--c);border-radius:10px;display:flex;flex-direction:column;align-items:stretch;padding:8px 10px 10px;min-height:0}
+.lvc.mut{border-top-color:color-mix(in srgb,var(--c) 30%,transparent)}
+.lvn{display:flex;gap:7px;align-items:baseline;font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden}.lvn b{color:var(--c);font-size:15px}
+.lvg{font:600 21px/1.2 Consolas,"Cascadia Mono",monospace;text-align:center;white-space:nowrap;margin-top:6px;border-radius:6px;cursor:text;padding:1px 0}.lvg:hover{background:var(--bg3)}
+.lvg.mut{color:var(--mute)}input.lvin{font:600 19px/1.2 Consolas,monospace;text-align:center;width:100%;padding:1px 4px}
+.lvp{font:11.5px Consolas,monospace;color:var(--t3);text-align:center;cursor:pointer}
+.lvf{flex:1;min-height:120px;display:grid;grid-template-columns:1fr 34px;gap:4px;margin:8px 0}
+.lvf .fader .trk,.lvf .fader .fill{width:6px;margin-left:-3px;border-radius:3px}
+.lvf .fader .knob{width:52px;height:22px;margin:-11px 0 0 -26px;border-radius:5px}.lvf .fader .knob:after{top:10px;left:7px;right:7px;height:2px}
+.lvf .fader.keyed .knob{outline:2px solid var(--c);outline-offset:2px}
+.lvb{display:flex;gap:8px;justify-content:center}.lvb button{flex:1;max-width:72px;height:32px;font-weight:600;color:var(--t2)}
+.lvb button.m.on,.lvr button.m.on{background:var(--mute);border-color:var(--mute);color:#fff}.lvb button.s.on,.lvr button.s.on{background:var(--solo);border-color:var(--solo);color:#1a1400}
+/* phone: one row per channel with a horizontal fader */
+.lvrows{flex:1;display:flex;flex-direction:column;gap:6px;min-height:0}
+.lvsec{font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--t3);font-weight:600;margin:4px 2px 0}
+.lvr{flex:1;min-height:70px;max-height:110px;background:var(--bg1);border:1px solid var(--line);border-left:4px solid var(--c);border-radius:10px;padding:6px 10px 8px;display:flex;flex-direction:column;gap:4px}
+.lvrh{display:flex;align-items:center;gap:8px;min-width:0}.lvrh b{color:var(--c);font-size:15px}.lvrh .nm{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
+.lvr .lvg{font-size:17px;margin:0;min-width:84px;padding:2px 6px}.lvr input.lvin{width:92px;font-size:16px}
+.lvr button{height:34px;min-width:44px;padding:0 8px;font-weight:600;color:var(--t2)}
+.hfader{position:relative;height:30px;touch-action:none;cursor:ew-resize;flex:none}
+.hfader .trk{position:absolute;top:50%;left:14px;right:14px;height:6px;margin-top:-3px;background:var(--bg3);border-radius:3px}
+.hfader .fill{position:absolute;top:50%;left:14px;height:6px;margin-top:-3px;border-radius:3px;opacity:.55;background:var(--c)}
+.hfader .zero{position:absolute;top:4px;bottom:4px;width:1px;background:var(--t4)}
+.hfader .knob{position:absolute;top:50%;width:28px;height:28px;margin:-14px 0 0 -14px;border-radius:7px;background:linear-gradient(#5b616b,#3a3f47);border:1px solid #6b727c;box-shadow:0 1px 3px #0008}
+.hfader .knob:after{content:"";position:absolute;top:6px;bottom:6px;left:13px;width:2px;background:#e4e7eb}
+.hfader.keyed .knob{outline:2px solid var(--c);outline-offset:2px}
+canvas.hmeter{width:100%;height:8px;display:block;cursor:pointer}
+@media (max-width:980px){body.live{display:flex;flex-direction:column;height:100dvh;overflow:hidden}body.live #live{flex:1}}
+@media (max-height:520px){.lvhead .sub{display:none}.lvhead{min-height:22px}.lvg{font-size:16px;white-space:nowrap;margin-top:2px}.lvc{padding:6px 8px 8px}.lvf{margin:4px 0;min-height:80px}.lvb button{height:28px}#live{gap:4px;padding:6px 12px 8px}}
+@media (max-width:700px),(max-height:520px){
+ header{gap:6px;padding:0 8px;overflow:hidden!important}.brand small,.brand>span,#savePill,#calPill,#webPill,#undoBtn,#redoBtn,#abInfo,#abSeg,#busy{display:none!important}
+ .brand{font-size:0;gap:0}#connPill b,#connPill .sub,#warnPill b,#warnPill .sub{display:none}#connPill,#warnPill{padding:0 10px;flex:none}
+ #presetPill{flex:1 1 auto;min-width:0;max-width:none;padding:0 10px}#presetPill b{overflow:hidden;text-overflow:ellipsis;min-width:0}#presetPill .sub+b+.sub{display:none}
+ .spacer{display:none}#modeSeg{flex:none}#modeSeg button{padding:3px 10px}
+}
+@media (max-width:700px){body.live #live{padding:8px 8px 10px}.lvhead .sub{display:none}}
+@media (max-width:980px){
+ body{display:block;overflow:auto}header{position:sticky;top:0;z-index:10;overflow-x:auto}
+ #editor{height:auto}#edbody{flex-direction:column}.graph{height:340px;flex:none}.insp{width:auto}
+ #edtabs{position:static;transform:none}#edhead{flex-wrap:wrap;height:auto}
+ #console{height:330px}#toasts{bottom:20px}
+}
+</style>
+</head>
+<body>
+<header>
+ <div class="brand"><svg width="18" height="16" viewBox="0 0 18 16"><g fill="#5ba4f5"><rect x="0" y="8" width="3" height="8" rx="1"/><rect x="5" y="3" width="3" height="13" rx="1"/><rect x="10" y="6" width="3" height="10" rx="1"/><rect x="15" y="0" width="3" height="16" rx="1"/></g></svg>openTracksDSP <small>4×4</small></div>
+ <div class="seg" id="modeSeg" title="Setup: every setting. Live: only levels, mute and solo, with big faders."><button data-mode="setup">Setup</button><button data-mode="live">Live</button></div>
+ <div class="pill" id="connPill"></div>
+ <div class="pill" id="presetPill"></div>
+ <div class="pill" id="savePill" title="Save everything (settings and REW measurements) on the controller computer"><svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="#a3a9b2" stroke-width="1.3"><rect x="1" y="1" width="11" height="11" rx="2"/><path d="M4 1v3.5h5V1M4 12V8h5v4"/></svg><b>Save</b></div>
+ <div class="pill" id="calPill" title="Guided room calibration with REW: speakers, measuring, EQ, levels, saved as a preset"><svg width="14" height="14" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5.5" fill="none" stroke="#5ba4f5" stroke-width="1.4"/><circle cx="7" cy="7" r="2" fill="#5ba4f5"/></svg><b>Calibrate room</b></div>
+ <span class="busy" id="busy"></span>
+ <div class="spacer"></div>
+ <div class="pill" id="webPill"><span class="sub">Web &amp; API</span></div>
+ <button class="iconbtn" id="undoBtn" title="Undo (Ctrl+Z)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 4L2 7l3 3"/><path d="M2.5 7H10a3.5 3.5 0 010 7H7"/></svg></button>
+ <button class="iconbtn" id="redoBtn" title="Redo (Ctrl+Y)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M11 4l3 3-3 3"/><path d="M13.5 7H6a3.5 3.5 0 000 7h3"/></svg></button>
+ <span class="busy" id="abInfo">compare</span>
+ <div class="seg" id="abSeg"><button data-ab="0">A</button><button data-ab="1">B</button></div>
+ <div class="pill" id="warnPill"></div>
+</header>
+<section id="editor"><div id="edhead"></div><div id="edbody"></div></section>
+<section id="console"></section>
+<section id="live"></section>
+<div id="toasts"></div>
+<script>
+"use strict";
+// ---------- connection to the controller ----------
+// The token (when the controller asks for one) comes from ?token=… once, or from the login box;
+// it is kept in this browser and taken out of the address bar.
+let TOKEN=new URLSearchParams(location.search).get('token')||localStorage.getItem('dsp_token')||'';
+if(TOKEN)localStorage.setItem('dsp_token',TOKEN);
+if(new URLSearchParams(location.search).has('token')){const u=new URL(location.href);u.searchParams.delete('token');history.replaceState(null,'',u.pathname+u.search+u.hash)}
+const H={'Content-Type':'application/json'};
+const setToken=t=>{TOKEN=t||'';if(TOKEN){H.Authorization='Bearer '+TOKEN;localStorage.setItem('dsp_token',TOKEN)}else{delete H.Authorization;localStorage.removeItem('dsp_token')}};
+setToken(TOKEN);
+let loginP=null,loginNo=0;
+function login(){if(loginP)return loginP;
+ if(Date.now()-loginNo<15000)return Promise.resolve(false);
+ const again=!!TOKEN;
+ loginP=ask('Token needed',again?'That token was not accepted. Enter the token set in the controller\'s Settings → Web interface.':'This controller asks for a token. Enter the token set in its Settings → Web interface. It is kept in this browser.','Connect',{input:'',max:200,pw:true})
+  .then(t=>{loginP=null;if(t==null||!t.trim()){loginNo=Date.now();return false}setToken(t.trim());poll(true);return true});
+ return loginP}
+async function api(path,body,method){const go=()=>fetch(path,{method:method||(body!==undefined?'POST':'GET'),headers:H,body:body!==undefined?JSON.stringify(body):undefined});
+ let r=await go();if(r.status==401&&await login())r=await go();return r.json()}
+async function tool(name,args){const r=await api('/api/tool/'+name,args||{});if(r&&r.error)toast(r.error);poll(true);return r}
+
+// ---------- constants and device value grids (see MECHANICS.md) ----------
+const OC=['#5ba4f5','#4cc9a8','#e89a5c','#b98cf0'],IC='#9aa4b1';
+const EQT=['Peak','Low shelf','High shelf','Low-pass','High-pass','All-pass 1','All-pass 2'];
+const SLOPES=['Off','BW 6','BL 6','BW 12','BL 12','LR 12','BW 18','BL 18','BW 24','BL 24','LR 24'];
+const RATIOS=[1,1.1,1.3,1.5,1.7,2,2.5,3,3.5,4,5,6,8,10,20,Infinity];
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),r1=x=>Math.round(x*10)/10;
+const fHz=i=>1000*2**((clamp(i,0,300)-170)/30),fIdx=hz=>clamp(Math.round(Math.log2(Math.max(hz,1)/1000)*30+170),0,300),snapF=hz=>fHz(fIdx(hz));
+// the unit's Q table (index 0..100); shelves, low- and high-pass only use 0..35
+const QT=[.4,.42,.45,.47,.5,.53,.56,.59,.63,.67,.71,.75,.79,.84,.89,.94,1,1.06,1.12,1.19,1.26,1.3,1.4,1.5,1.6,1.7,1.8,1.9,2,2.1,2.2,2.4,2.5,2.7,2.8,3,3.2,3.4,3.6,3.8,4,4.2,4.5,4.8,5,5.3,5.7,6,6.3,6.7,7.1,7.6,8,8.5,9,9.5,10.1,10.7,11.3,12,12.7,13.5,14,15,16,17,18,19,20,21,23,24,25,27,29,30,32,34,36,38,40,43,45,48,51,54,57,60,64,68,72,76,81,85,91,96,102,108,114,121,128];
+const qOf=i=>QT[clamp(Math.round(i),0,100)],qIdx=q=>{const l=Math.log(clamp(q,.4,128));let b=0;QT.forEach((v,i)=>{if(Math.abs(Math.log(v)-l)<Math.abs(Math.log(QT[b])-l))b=i});return b},qMax=k=>k>=1&&k<=4?35:100;
+const gDb=r=>{r=clamp(Math.round(r),0,400);return r1(r<=80?-60+r*.5:r<=280?-20+(r-80)*.1:(r-280)*.1)};
+const gRaw=d=>{d=clamp(d,-60,12);return clamp(Math.round(d<=-20?(d+60)/.5:d<=0?80+(d+20)/.1:280+d/.1),0,400)};
+const MINUS='−';
+const fmtHz=f=>f>=1000?(+(f/1000).toFixed(f>=10000?1:2)).toString()+'k':Math.round(f).toString();
+const fmtDb=d=>(d>0.04?'+':d<-0.04?MINUS:'')+Math.abs(d).toFixed(1);
+const ratioLabel=i=>i==0?'1:1 (off)':isFinite(RATIOS[i])?RATIOS[i]+':1':'∞:1 (limiter)';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+const clone=o=>JSON.parse(JSON.stringify(o));
+const parseHz=t=>{t=String(t).trim().toLowerCase().replace(',','.').replace('hz','');const k=t.endsWith('k');const v=parseFloat(k?t.slice(0,-1):t);return isFinite(v)?v*(k?1000:1):null};
+
+// ---------- app state ----------
+let D=null,rev=0,sel={t:'out',i:0},page='freq',focus={k:'band',i:0},showOthers=true,showSum=false;
+let undoS=[],redoS=[],lastKey='',lastT=0,ab={act:0,slots:[null,null]},solo=null,dragging=false,editT=0,popKind=null;
+
+// ---------- filter maths (standard formulas, complex response) ----------
+const FS=48000;
+function bq(b,a){return{b:[b[0]/a[0],b[1]/a[0],b[2]/a[0]],a:[1,a[1]/a[0],a[2]/a[0]]}}
+function w0(f){const w=2*Math.PI*clamp(f,1,FS*.49)/FS;return[Math.cos(w),Math.sin(w)]}
+function lp(f,q){const[c,s]=w0(f),al=s/(2*q);return bq([(1-c)/2,1-c,(1-c)/2],[1+al,-2*c,1-al])}
+function hp(f,q){const[c,s]=w0(f),al=s/(2*q);return bq([(1+c)/2,-(1+c),(1+c)/2],[1+al,-2*c,1-al])}
+function lp1(f){const k=Math.tan(Math.PI*f/FS);return bq([k,k,0],[k+1,k-1,0])}
+function hp1(f){const k=Math.tan(Math.PI*f/FS);return bq([1,-1,0],[k+1,k-1,0])}
+function ap1(f){const k=Math.tan(Math.PI*f/FS);return bq([k-1,k+1,0],[k+1,k-1,0])}
+function ap2(f,q){const[c,s]=w0(f),al=s/(2*q);return bq([1-al,-2*c,1+al],[1+al,-2*c,1-al])}
+function pk(f,q,g){const[c,s]=w0(f),A=10**(g/40),al=s/(2*q);return bq([1+al*A,-2*c,1-al*A],[1+al/A,-2*c,1-al/A])}
+function sh(f,q,g,hi){const[c,s]=w0(f),A=10**(g/40),al=s/(2*q),sa=2*Math.sqrt(A)*al;
+ return hi?bq([A*((A+1)+(A-1)*c+sa),-2*A*((A-1)+(A+1)*c),A*((A+1)+(A-1)*c-sa)],[(A+1)-(A-1)*c+sa,2*((A-1)-(A+1)*c),(A+1)-(A-1)*c-sa])
+ :bq([A*((A+1)-(A-1)*c+sa),2*A*((A-1)-(A+1)*c),A*((A+1)-(A-1)*c-sa)],[(A+1)+(A-1)*c+sa,-2*((A-1)+(A+1)*c),(A+1)+(A-1)*c-sa])}
+function cresp(q,f){const w=2*Math.PI*f/FS,c1=Math.cos(w),s1=-Math.sin(w),c2=Math.cos(2*w),s2=-Math.sin(2*w);
+ const nr=q.b[0]+q.b[1]*c1+q.b[2]*c2,ni=q.b[1]*s1+q.b[2]*s2,dr=1+q.a[1]*c1+q.a[2]*c2,di=q.a[1]*s1+q.a[2]*s2,dd=dr*dr+di*di;
+ return[(nr*dr+ni*di)/dd,(ni*dr-nr*di)/dd]}
+const SEC={1:[1,[],1],2:[1,[],1],3:[0,[.7071],1],4:[0,[.5773],1.272],5:[0,[.5],1],6:[1,[1],1],7:[1,[.691],1.405],8:[0,[.5412,1.3066],1],9:[0,[.5219,.8055],1.419],10:[0,[.7071,.7071],1]};
+function xo(x,hi){if(!x.slope)return[];const[first,qs,sc]=SEC[x.slope];const v=[];if(first)v.push(hi?hp1(x.freq_hz):lp1(x.freq_hz));
+ for(const q of qs)v.push(hi?hp(x.freq_hz/sc,q):lp(x.freq_hz*sc,q));return v}
+function bandBq(b){if(b.bypass)return[];const f=b.freq_hz,q=b.q,g=b.gain_db;
+ return[[pk(f,q,g)],[sh(f,Math.min(q,4),g,0)],[sh(f,Math.min(q,4),g,1)],[lp(f,q)],[hp(f,q)],[ap1(f)],[ap2(f,q)]][b.kind]||[]}
+const NPT=240,FREQS=[...Array(NPT)].map((_,i)=>20*1000**(i/(NPT-1)));
+function outC(o,withGain){const qs=[...xo(o.lowcut,1),...xo(o.highcut,0),...(o.eq_bypass?[]:o.peq.flatMap(bandBq))];
+ const g=withGain?10**(o.gain_db/20)*(o.phase_invert?-1:1):1;
+ return FREQS.map(f=>{let re=g,im=0;for(const q of qs){const[a,b]=cresp(q,f);[re,im]=[re*a-im*b,re*b+im*a]}
+  if(withGain&&o.delay_ms>0){const ph=-2*Math.PI*f*o.delay_ms/1000,c=Math.cos(ph),s=Math.sin(ph);[re,im]=[re*c-im*s,re*s+im*c]}return[re,im]})}
+const toDb=c=>c.map(([a,b])=>10*Math.log10(Math.max(a*a+b*b,1e-12)));
+function curveDb(o){return toDb(outC(o,false)).map(d=>d+o.gain_db)}
+function bandDb(b){const qs=bandBq(b);return FREQS.map(f=>{let m=1;for(const q of qs){const[a,c]=cresp(q,f);m*=Math.hypot(a,c)}return 20*Math.log10(Math.max(m,1e-6))})}
+function sumOf(outs){const cs=outs.map(k=>outC(D.state.outputs[k],true));return toDb(FREQS.map((_,i)=>cs.reduce(([a,b],c)=>[a+c[i][0],b+c[i][1]],[0,0])))}
+function groupOf(k){const m=D.state.outputs[k].matrix;return D.state.outputs.map((o,j)=>j).filter(j=>j!=k&&(D.state.outputs[j].matrix&m))}
+
+// ---------- linked channels (a change to one member is copied to the others; same rules as the controller) ----------
+const IN_KEYS=['gain_db','mute','phase_invert','gate'],OUT_KEYS=['gain_db','mute','phase_invert','lowcut','highcut','peq','comp'];
+function members(ch){const L=(D&&D.links)||[],g=L[ch];if(!g)return[ch];const b=ch<4?0:4;return[b,b+1,b+2,b+3].filter(c=>L[c]==g)}
+const chObj=(s,c)=>c<4?s.inputs[c]:s.outputs[c-4];
+const getP=(o,p)=>p.split('/').slice(1).reduce((x,k)=>x==null?x:x[k],o);
+function setP(o,p,v){const ks=p.split('/').slice(1);let x=o;for(let i=0;i<ks.length-1;i++)x=x[ks[i]];x[ks.at(-1)]=v}
+function syncLinks(before,after){const L=(D&&D.links)||[],done={};
+ for(let ch=0;ch<8;ch++){const g=L[ch];if(!g||done[g])continue;done[g]=1;const grp=members(ch);if(grp.length<2)continue;
+  const keys=ch<4?IN_KEYS:OUT_KEYS,src=chObj(before,grp[0]),paths=Object.keys(leaves(Object.fromEntries(keys.map(k=>[k,src[k]])),'',{}));
+  for(const p of paths){const ch2=grp.filter(c=>JSON.stringify(getP(chObj(before,c),p))!==JSON.stringify(getP(chObj(after,c),p)));
+   if(!ch2.length||ch2.length==grp.length)continue;const v=getP(chObj(after,ch2[0]),p);for(const c of grp)setP(chObj(after,c),p,clone(v))}
+  // the unit copies a delay write on a linked output to the others (linking itself keeps each delay)
+  if(ch>=4){const f=grp.find(c=>before.outputs[c-4].delay_ms!==after.outputs[c-4].delay_ms);if(f!=null)for(const c of grp)after.outputs[c-4].delay_ms=after.outputs[f-4].delay_ms}}}
+const LINK_SVG=c=>`<svg width="16" height="10" viewBox="0 0 16 10" fill="none" stroke="${c}" stroke-width="1.6"><rect x="1" y="2" width="8" height="6" rx="3"/><rect x="7" y="2" width="8" height="6" rx="3"/></svg>`;
+function linkCard(ch){const L=D.links||[],others=(ch<4?[0,1,2,3]:[4,5,6,7]).filter(c=>c!=ch),on=c=>!!L[ch]&&L[c]==L[ch];
+ ACT.link=a=>{const c=+a,was=on(c);tool('link_channels',{channel:ch,with:c,linked:!was}).then(r=>{if(r&&!r.error)toast(chTag(c)+(was?' unlinked':' now follows '+chTag(ch)))})};
+ return `<div class="card"><div class="cap">Link (stereo pair)</div><div class="tog">${others.map(c=>`<button style="--c:${c<4?IC:OC[c-4]}" class="${on(c)?'on':''}" data-act="link" data-arg="${c}">${chTag(c)}</button>`).join('')}</div>
+ <div class="hint">${ch<4?'Level, mute, polarity and gate':'Level, mute, polarity, EQ, crossover and dynamics'} move together${ch<4?'':' (the unit also copies a delay change to the linked outputs)'}. Name and routing stay separate. Linking copies this channel's settings to the other.</div></div>`}
+
+// ---------- editing, undo, A/B ----------
+function edit(key,fn,quiet){
+ const now=Date.now();if(key!==lastKey||now-lastT>900){undoS.push(clone(D.state));if(undoS.length>300)undoS.shift();redoS=[]}
+ lastKey=key;lastT=now;editT=now;const b4=clone(D.state);fn(D.state);syncLinks(b4,D.state);push();if(!quiet)refresh()}
+let pushing=false,again=false,BASE=null;
+// Only the settings changed here are sent, applied onto the controller's current state, so a change
+// made meanwhile in the desktop window or read from the unit is not overwritten with an old copy.
+function changes(){if(!BASE)return null;const a=leaves(BASE,'',{}),b=leaves(D.state,'',{}),out=[];
+ for(const k in b)if(a[k]!==b[k])out.push({pointer:k,value:b[k]});return out}
+async function push(){if(pushing){again=true;return}pushing=true;$('busy').textContent='sending…';
+ try{const ch=changes(),snap=clone(D.state);let r;
+  if(ch==null)r=await api('/api/state',D.state,'PUT');else if(ch.length)r=await api('/api/patch',{set:ch});else r={};
+  if(r.error)toast(r.error);else BASE=snap}catch(e){toast('Could not reach the controller')}
+ pushing=false;if(again){again=false;push()}else setTimeout(()=>{if(!pushing)$('busy').textContent=''},250)}
+function undo(){if(!undoS.length)return;redoS.push(clone(D.state));D.state=undoS.pop();lastKey='';push();refresh();toast('Undone')}
+function redo(){if(!redoS.length)return;undoS.push(clone(D.state));D.state=redoS.pop();lastKey='';push();refresh();toast('Redone')}
+function leaves(o,p,out){if(o&&typeof o=='object'){for(const k in o)leaves(o[k],p+'/'+k,out)}else out[p]=o;return out}
+function diffCount(a,b){if(!a||!b)return 0;const x=leaves(a,'',{}),y=leaves(b,'',{});let n=0;for(const k in x)if(typeof x[k]=='number'?Math.abs(x[k]-y[k])>1e-4:x[k]!==y[k])n++;return n}
+function switchAB(t){if(t==ab.act)return;ab.slots[ab.act]=clone(D.state);undoS.push(clone(D.state));
+ if(!ab.slots[t]){ab.slots[t]=clone(D.state);toast((t?'B':'A')+' starts as a copy of '+(t?'A':'B')+' — change it, then compare')}
+ else{D.state=clone(ab.slots[t]);push()}ab.act=t;refresh()}
+function toggleSolo(k){if(solo&&solo.k==k){const p=solo.prev;solo=null;edit('solo',s=>s.outputs.forEach((o,j)=>o.mute=p[j]));return}
+ const prev=solo?solo.prev:D.state.outputs.map(o=>o.mute),grp=members(4+k);solo={k,prev};edit('solo',s=>s.outputs.forEach((o,j)=>o.mute=!grp.includes(4+j)))}
+
+// ---------- warnings ----------
+function warnings(){const s=D.state,v=[];
+ s.outputs.forEach((o,k)=>{const ch=4+k,n='Out '+(k+1)+(o.name?' ('+o.name+')':'');
+  if(!o.matrix){v.push({l:0,ch,t:n+' has no input routed to it.'});return}
+  const hp=o.lowcut.slope>0,lp=o.highcut.slope>0,ln=o.name.toLowerCase();
+  const high=['hi','tw','top','hf','high'].some(x=>ln.includes(x)),sib=groupOf(k).some(j=>s.outputs[j].highcut.slope>0&&s.outputs[j].highcut.freq_hz>=700);
+  if(!lp&&(!hp||o.lowcut.freq_hz<400)&&(high||sib)&&!o.mute)v.push({l:2,ch,t:n+' looks like a high-frequency way but has no high-pass near the crossover. A tweeter can be damaged by low frequencies.'});
+  if(lp&&o.highcut.freq_hz<400&&!hp)v.push({l:0,ch,t:n+' is a low way without a low-cut. A 25–35 Hz high-pass protects the woofer from rumble.'});
+  const c=curveDb({...o,gain_db:0});let mi=0;c.forEach((d,i)=>{if(d>c[mi])mi=i});
+  if(c[mi]>6)v.push({l:1,ch,t:n+' boosts up to +'+c[mi].toFixed(1)+' dB around '+fmtHz(FREQS[mi])+' Hz — less headroom, it may clip.'});
+  if(o.gain_db>0.05&&o.comp.ratio==0)v.push({l:1,ch,t:n+' has +'+o.gain_db.toFixed(1)+' dB gain while its limiter is off.'});
+  if(o.delay_ms>20)v.push({l:0,ch,t:n+' is delayed '+o.delay_ms.toFixed(1)+' ms — check this is intended.'})});
+ s.inputs.forEach((x,i)=>{const ch=i,n='In '+'ABCD'[i]+(x.name?' ('+x.name+')':'');
+  if(x.gain_db>6)v.push({l:1,ch,t:n+' has +'+x.gain_db.toFixed(1)+' dB input gain — easy to clip.'});
+  if(x.gate.threshold_db>-45)v.push({l:0,ch,t:n+': the gate closes below '+fmtDb(x.gate.threshold_db)+' dB — quiet passages will be cut.'})});
+ if(s.inputs.every(x=>x.mute))v.push({l:1,ch:null,t:'All inputs are muted.'});
+ M.forEach((m,i)=>{if(m.clip)v.push({l:2,ch:i,t:chTag(i)+' reached the clip light. Lower the level, then click its meter to clear.'})});
+ return v.sort((a,b)=>b.l-a.l)}
+const WCOL=['var(--t3)','var(--warn)','var(--bad)'];
+function chWarn(ch,W){let l=-1;for(const w of W)if(w.ch===ch)l=Math.max(l,w.l);return l}
+
+// ---------- level meters (command 0x40, polled by the controller) ----------
+const M=[...Array(8)].map(()=>({disp:-80,peak:-80,pt:0,max:-80,clip:false,hist:[]}));
+let LV=null,lastHist=0;
+async function pollLevels(){try{LV=await api('/api/levels')}catch(e){LV=null}setTimeout(pollLevels,document.hidden?1000:100)}
+const mpos=db=>{db=clamp(db,-60,15);return db>=-35?.15+.85*(db+35)/50:.15*(db+60)/25};
+const lcol=db=>db>=11?'#ec554e':db>=6?'#e87a3c':db>=0?'#e9a83b':'#4fbf86';
+function stepMeters(dt,now){const live=LV&&LV.live;
+ M.forEach((m,i)=>{const c=live?LV.channels[i]:null,t=c&&c.level_db!=null?c.level_db:-80;
+  m.disp=t>m.disp?m.disp+(t-m.disp)*(1-Math.exp(-dt/.025)):Math.max(t,m.disp-26*dt);
+  if(t>=m.peak){m.peak=t;m.pt=now}else if(now-m.pt>1600)m.peak=Math.max(m.disp,m.peak-20*dt);
+  if(t>m.max)m.max=t;if(t>=11&&!m.clip){m.clip=true;renderTop()}});
+ if(now-lastHist>50){lastHist=now;M.forEach((m,i)=>{const c=live?LV.channels[i]:null;m.hist.push(c&&c.level_db!=null?c.level_db:-80);if(m.hist.length>200)m.hist.shift()})}}
+function resetMeter(i){const m=M[i];m.clip=false;m.max=-80;m.peak=m.disp;renderTop()}
+function drawMeter(cv,i){const r=fit(cv);if(!r)return;const[g,W,Hh]=r,m=M[i];g.clearRect(0,0,W,Hh);
+ const bx=W-9,bw=7,top=12,bot=Hh-4,y=db=>bot-(bot-top)*mpos(db);
+ g.font='9px "Segoe UI",system-ui';g.textAlign='right';g.fillStyle='#6c737d';
+ for(const d of[11,6,0,-6,-12,-20,-30,-40,-60]){const yy=y(d);g.fillText(d>0?'+'+d:d==0?'0':MINUS+(-d),bx-4,yy+3)}
+ g.fillStyle='#1d2026';g.fillRect(bx,top,bw,bot-top);
+ if(m.disp>-60){const grd=g.createLinearGradient(0,bot,0,top);grd.addColorStop(0,'#3f9f6e');grd.addColorStop(mpos(-.1),'#4fbf86');grd.addColorStop(mpos(0),'#e9a83b');grd.addColorStop(mpos(6),'#e87a3c');grd.addColorStop(mpos(11),'#ec554e');grd.addColorStop(1,'#ec554e');
+  g.fillStyle=grd;g.fillRect(bx,y(m.disp),bw,bot-y(m.disp))}
+ if(m.peak>-60){g.fillStyle=lcol(m.peak);g.fillRect(bx,y(m.peak)-1,bw,2)}
+ g.fillStyle=m.clip?'#ec554e':'#2a2e35';g.beginPath();g.roundRect(bx,1,bw,7,2);g.fill()}
+function fit(cv){if(!cv||!cv.isConnected)return null;const dpr=devicePixelRatio||1,W=cv.clientWidth,Hh=cv.clientHeight;if(!W||!Hh)return null;
+ if(cv.width!=Math.round(W*dpr)||cv.height!=Math.round(Hh*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(Hh*dpr)}
+ const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);return[g,W,Hh]}
+let lastF=performance.now();
+function frame(now){const dt=Math.min(.1,(now-lastF)/1000);lastF=now;stepMeters(dt,now);
+ document.querySelectorAll('canvas[data-meter]').forEach(cv=>drawMeter(cv,+cv.dataset.meter));
+ document.querySelectorAll('canvas[data-hmeter]').forEach(cv=>drawHMeter(cv,+cv.dataset.hmeter));
+ document.querySelectorAll('[data-pv]').forEach(e=>{const m=M[+e.dataset.pv];const t=m.max>-60?fmtDb(m.max):MINUS+'∞';if(e.textContent!=t){e.textContent=t;e.style.color=m.clip?'var(--bad)':''}});
+ document.querySelectorAll('[data-lim]').forEach(e=>{const c=LV&&LV.live&&LV.channels[4+ +e.dataset.lim];e.classList.toggle('on',!!(c&&c.limiting))});
+ document.querySelectorAll('[data-mini]').forEach(e=>{e.style.width=(mpos(M[+e.dataset.mini].disp)*100).toFixed(1)+'%'});
+ if(page=='dyn'||page=='gate')drawEditor(true);
+ document.querySelectorAll('canvas[data-hist]').forEach(cv=>{const r=fit(cv);if(!r)return;const[g,W,Hh]=r,h=M[+cv.dataset.hist].hist;g.clearRect(0,0,W,Hh);if(!h.length)return;
+  g.beginPath();h.forEach((d,i)=>{const x=W-(h.length-1-i)/199*W,y=Hh-mpos(d)*Hh;i?g.lineTo(x,y):g.moveTo(x,y)});g.lineTo(W,Hh);g.lineTo(W-(h.length-1)/199*W,Hh);g.fillStyle='#9aa4b133';g.fill();g.strokeStyle='#9aa4b1aa';g.lineWidth=1;g.stroke()});
+ requestAnimationFrame(frame)}
+
+// ---------- top bar ----------
+function unitName(st){const v=((st.unit&&st.unit.version)||'').split(/\s+/)[0].toUpperCase();
+ return v=='4X4MINI'?'4x4 Mini':v=='4X4MINIPRO'?'4x4 Mini Pro':v?v:(st.link.transport||'').toLowerCase().includes('demo')?'Demo unit':'DSP 4x4'}
+function chTag(c){return c<4?'In '+'ABCD'[c]:'Out '+(c-3)}
+function chName(c){return c<4?D.state.inputs[c].name:D.state.outputs[c-4].name}
+function renderTop(){if(!D)return;const st=D.status,l=st.link;
+ const map={online:['var(--ok)','Connected'],syncing:['var(--warn)','Syncing'],searching:['var(--warn)','Searching'],offline:['var(--t3)','Offline']};
+ let[c,t]=map[l.state]||map.offline;if(l.state=='online'&&l.locked){c='var(--warn)';t='Locked'}
+ $('connPill').innerHTML=`<span class="dot ${l.state!='offline'?'pulse':''}" style="background:${c}"></span><b>${t}</b><span class="sub">${l.state=='online'||l.state=='syncing'?esc(unitName(st))+' · ':''}${esc(l.transport||'')}</span>`;
+ $('presetPill').innerHTML=`<span class="sub">${st.current_preset?'P'+String(st.current_preset).padStart(2,'0'):'—'}</span><b>${esc(D.state.preset_name||'Untitled')}</b>${st.dirty?'<span class="sub">· unsaved</span>':''}<svg width="10" height="10" viewBox="0 0 10 10"><path d="M2 4l3 3 3-3" stroke="#a3a9b2" stroke-width="1.4" fill="none"/></svg>`;
+ const W=warnings(),top=W.length?Math.max(...W.map(w=>w.l)):-1;
+ $('warnPill').innerHTML=W.length?`<span class="dot" style="background:${WCOL[top]}"></span><b>${W.length} warning${W.length>1?'s':''}</b>`:`<span class="dot" style="background:var(--ok)"></span><span class="sub">All clear</span>`;
+ $('undoBtn').disabled=!undoS.length;$('redoBtn').disabled=!redoS.length;
+ document.querySelectorAll('#abSeg button').forEach(b=>b.classList.toggle('on',+b.dataset.ab==ab.act));
+ const other=ab.slots[1-ab.act];$('abInfo').textContent=other?diffCount(D.state,other)+' differences':'compare';}
+
+// ---------- console (signal flow, always visible) ----------
+function renderConsole(){if(!D)return;const s=D.state,W=warnings();
+ const strip=(ch)=>{const isOut=ch>=4,k=ch-4,x=isOut?s.outputs[k]:s.inputs[ch],c=isOut?OC[k]:IC,on=(sel.t=='out'?4+sel.i:sel.t=='in'?sel.i:-1)==ch,wl=chWarn(ch,W);
+  let rows='';
+  if(isOut){const hpOn=x.lowcut.slope>0,lpOn=x.highcut.slope>0;
+   const xs=hpOn&&lpOn?fmtHz(x.lowcut.freq_hz)+'–'+fmtHz(x.highcut.freq_hz):hpOn?'HP '+fmtHz(x.lowcut.freq_hz):lpOn?'LP '+fmtHz(x.highcut.freq_hz):'';
+   const dyn=x.comp.ratio?ratioLabel(x.comp.ratio).replace(' (limiter)','')+' @ '+fmtDb(x.comp.threshold_db):'';
+   rows=`<div class="srow" data-go="freq"><span class="k">EQ</span><canvas data-spark="${k}"></canvas></div>
+   <div class="srow" data-go="xo"><span class="k">X-OVER</span><span class="v ${xs?'':'off'}">${xs||'off'}</span></div>
+   <div class="srow" data-go="dyn"><span class="k">DYN</span><span class="led" data-lim="${k}"></span><span class="v ${dyn?'':'off'}">${dyn||'off'}</span></div>
+   <div class="srow" data-go="delay" title="Delay: all outputs on one time line"><span class="k">DELAY</span><span class="v ${x.delay_ms>0?'':'off'}">${x.delay_ms>0?x.delay_ms.toFixed(2)+' ms':'0'}</span></div>`}
+  else{const g=x.gate.threshold_db>-89.5;const feeds=[0,1,2,3].filter(o=>s.outputs[o].matrix>>ch&1);
+   rows=`<div class="srow" data-go="gate"><span class="k">GATE</span><span class="v ${g?'':'off'}">${g?fmtDb(x.gate.threshold_db)+' dB':'off'}</span></div>
+   <div class="srow" data-go="channel"><span class="k">FEEDS</span><span class="v">${feeds.length?feeds.map(o=>`<b style="color:${OC[o]}">${o+1}</b>`).join(' '):'<span class="off" style="color:var(--t4)">none</span>'}</span></div>
+   <div class="srow" data-go="gate" style="height:44px;align-items:stretch;padding:4px 8px" title="Level, last 10 seconds"><canvas data-hist="${ch}" style="height:36px;background:var(--bg0);border-radius:4px"></canvas></div>`}
+  const pos=gRaw(x.gain_db)/400;
+  return `<div class="strip ${on?'sel':''}" style="--c:${c}" data-ch="${ch}">
+   <div class="shead" data-go="main"><span class="id">${isOut?k+1:'ABCD'[ch]}</span><span class="nm">${esc(x.name)||'—'}</span>${members(ch).length>1?`<span title="Linked with ${members(ch).filter(c=>c!=ch).map(chTag).join(', ')}" style="display:flex;margin-left:auto">${LINK_SVG(c)}</span>`:''}${wl>=0?`<span class="dot" style="background:${WCOL[wl]};margin-left:${members(ch).length>1?'4px':'auto'}"></span>`:''}</div>
+   ${rows}
+   <div class="fm"><span class="gv num" data-gv="${ch}" style="color:${x.mute?'var(--mute)':''}">${x.mute?'muted':fmtDb(x.gain_db)}</span><span class="pv num" data-pv="${ch}" title="Highest level since reset — click to reset">${MINUS}∞</span>
+    <div class="fader ${keyFader==ch?'keyed':''}" data-fader="${ch}" title="Drag · Shift = fine · double-click = 0 dB · wheel ±0.5 dB · after touching it: ↑/↓ ±0.5 dB (Shift ±0.1), Page Up/Down ±3 dB"><div class="trk"></div><div class="zero" style="bottom:calc(6px + (100% - 12px)*${(280/400).toFixed(3)})"></div><div class="fill" style="height:calc((100% - 12px)*${pos.toFixed(4)});background:${c}"></div><div class="knob" style="top:calc(6px + (100% - 12px)*${(1-pos).toFixed(4)})"></div></div>
+    <div class="meter" data-mreset="${ch}" title="Click to clear the clip light and peak"><canvas data-meter="${ch}"></canvas></div></div>
+   <div class="sbtn"><button class="m ${x.mute?'on':''}" data-mute="${ch}" title="Mute">M</button>${isOut?`<button class="s ${solo&&solo.k==k?'on':''}" data-solo="${k}" title="Solo: hear only this way">S</button>`:''}<button class="p ${x.phase_invert?'on':''}" data-pol="${ch}" title="Polarity invert">Ø</button></div></div>`};
+ const live=LV&&LV.live,ms=!LV?'No level data yet':LV.simulated?'Meters: simulated by the demo unit':live?'Meters live':'No level data — is the unit connected?';
+ $('console').innerHTML=`<div class="cgrp"><div class="ccap"><span class="cap">Inputs</span></div><div class="strips">${[0,1,2,3].map(strip).join('')}</div></div>
+ <div class="arrow">→</div>
+ <div id="routing"><div class="ccap"><span class="cap">Routing</span></div><div class="rbox"><div class="rgrid"><span></span>${[0,1,2,3].map(i=>`<div class="h">${'ABCD'[i]}<small>${esc(s.inputs[i].name)}</small></div>`).join('')}
+  ${[0,1,2,3].map(k=>`<div class="r" style="color:${OC[k]}">${k+1}</div>`+[0,1,2,3].map(i=>{const on=s.outputs[k].matrix>>i&1;return `<div class="rdot ${on?'on':''}" style="${on?'background:'+OC[k]:''}" data-route="${k},${i}" title="In ${'ABCD'[i]} → Out ${k+1}"></div>`}).join('')).join('')}</div>
+  <button data-go="sys" style="width:100%">System response</button></div></div>
+ <div class="arrow">→</div>
+ <div class="cgrp"><div class="ccap"><span class="cap">Outputs</span><span class="ms"><span class="dot" style="background:${LV&&LV.simulated?'var(--warn)':live?'var(--ok)':'var(--t4)'}"></span>${ms}<button class="ghost" id="clrClip" style="padding:1px 6px;font-size:11px">Clear clip lights</button></span></div><div class="strips">${[4,5,6,7].map(strip).join('')}</div></div>`;
+ document.querySelectorAll('canvas[data-spark]').forEach(cv=>{const r=fit(cv);if(!r)return;const[g,W,Hh]=r,k=+cv.dataset.spark,c=curveDb({...s.outputs[k],gain_db:0});
+  g.strokeStyle=OC[k];g.lineWidth=1.2;g.beginPath();c.forEach((d,i)=>{const x=i/(NPT-1)*W,y=Hh/2-clamp(d,-24,12)/24*(Hh/2-2);i?g.lineTo(x,y):g.moveTo(x,y)});g.stroke()});
+ wireConsole()}
+function chObj2(s,ch){return ch<4?s.inputs[ch]:s.outputs[ch-4]}
+async function renameCh(ch){const n=await ask('Rename '+chTag(ch),'',  'Rename',{input:chName(ch),max:ch<4?10:8});if(n==null)return;edit('name'+ch,s=>{chObj2(s,ch).name=n.trim().slice(0,ch<4?10:8)});toastOk(chTag(ch)+' is now “'+n.trim()+'”')}
+let lastHead={};
+// the fader touched last takes the arrow keys: ↑/↓ ±0.5 dB (Shift ±0.1), Page Up/Down ±3 dB, Esc lets go
+let keyFader=null;
+function faderKey(e){if(keyFader==null||!D)return false;const k=e.key;let d=k=='ArrowUp'?1:k=='ArrowDown'?-1:k=='PageUp'?6:k=='PageDown'?-6:0;if(!d)return false;
+ e.preventDefault();const ch=keyFader,x=chObj2(D.state,ch);let step=Math.abs(d)==6?3*Math.sign(d):d*(e.shiftKey?.1:.5);if(x.gain_db+step<-20)step=Math.sign(step)*Math.max(Math.abs(step),.5);
+ edit('fader'+ch,s=>{chObj2(s,ch).gain_db=gDb(gRaw(clamp(Math.round((x.gain_db+step)*10)/10,-60,12)))},true);refreshFaders();return true}
+// move every fader knob and level text to the current state (no re-render)
+function refreshFaders(){document.querySelectorAll('[data-fader]').forEach(f=>{const ch=+f.dataset.fader,x=chObj2(D.state,ch),p=gRaw(x.gain_db)/400;
+  const kn=f.querySelector('.knob'),fl=f.querySelector('.fill');if(kn)kn.style.top=`calc(6px + (100% - 12px)*${1-p})`;if(fl)fl.style.height=`calc((100% - 12px)*${p})`});
+ if(mode=='live')liveShow();
+ document.querySelectorAll('[data-gv]').forEach(g=>{const x=chObj2(D.state,+g.dataset.gv);g.textContent=x.mute?'muted':fmtDb(x.gain_db)});drawEditor();clearTimeout(refreshFaders.t);refreshFaders.t=setTimeout(later,400)}
+function closeMenu(){document.querySelectorAll('.cmenu').forEach(m=>m.remove())}
+function stripMenu(ch,x,y){closeMenu();closePop();const isOut=ch>=4,k=ch-4,s=D.state,o=chObj2(s,ch),L=D.links||[],grp=isOut?[4,5,6,7]:[0,1,2,3],others=grp.filter(c=>c!=ch);
+ const linked=c=>!!L[ch]&&L[c]==L[ch],items=[];const it=(label,fn,ck)=>items.push({label,fn,ck}),hd=t=>items.push({hd:t}),hr=()=>items.push({hr:1});
+ hd(chTag(ch)+(o.name?' · '+o.name:''));it('Rename…',()=>renameCh(ch));hr();
+ hd('Link with');others.forEach(c=>it(chTag(c)+(chName(c)?'  ('+chName(c)+')':''),()=>tool('link_channels',{channel:ch,with:c,linked:!linked(c)}).then(r=>{if(r&&!r.error)linked(c)?toast(chTag(c)+' unlinked'):toastOk(chTag(c)+' now follows '+chTag(ch))}),linked(c)));
+ if(members(ch).length>1)it('Unlink',()=>tool('link_channels',{channel:ch,with:ch,linked:false}).then(r=>{if(r&&!r.error)toast(chTag(ch)+' unlinked')}));
+ hr();hd('Copy settings to');others.forEach(c=>it(chTag(c),()=>copyCh(ch,c)));hr();
+ it(o.mute?'Unmute':'Mute',()=>{edit('mute'+ch,s=>{chObj2(s,ch).mute=!chObj2(s,ch).mute});if(isOut)solo=null});
+ if(isOut)it(solo&&solo.k==k?'End solo':'Solo',()=>toggleSolo(k));
+ it(o.phase_invert?'Polarity normal':'Invert polarity',()=>edit('pol'+ch,s=>{chObj2(s,ch).phase_invert=!chObj2(s,ch).phase_invert}));
+ it('Level to 0 dB',()=>edit('fader'+ch,s=>{chObj2(s,ch).gain_db=0}));hr();
+ (isOut?[['freq','EQ & crossover'],['dyn','Dynamics'],['delay','Delay'],['channel','Channel']]:[['gate','Gate'],['channel','Channel']]).forEach(([pg,l])=>it('Open '+l,()=>selectCh(ch,pg)));
+ const m=document.createElement('div');m.className='cmenu';
+ m.innerHTML=items.map((x,i)=>x.hd?`<div class="mh">${esc(x.hd)}</div>`:x.hr?'<hr>':`<div class="mi" data-i="${i}"><span class="ck">${x.ck?'✓':''}</span>${esc(x.label)}</div>`).join('');
+ document.body.appendChild(m);m.style.left=Math.min(x,innerWidth-m.offsetWidth-8)+'px';m.style.top=Math.max(8,Math.min(y,innerHeight-m.offsetHeight-8))+'px';
+ m.querySelectorAll('[data-i]').forEach(e=>e.onclick=()=>{closeMenu();items[+e.dataset.i].fn()});
+ setTimeout(()=>{const off=e=>{if(!m.contains(e.target)){closeMenu();removeEventListener('pointerdown',off,true)}};addEventListener('pointerdown',off,true)})}
+function selectCh(ch,pg){if(ch<4){sel={t:'in',i:ch};page=pg&&['gate','channel'].includes(pg)?pg:(page=='channel'?'channel':'gate')}
+ else{sel={t:'out',i:ch-4};page=pg&&['freq','dyn','delay','channel'].includes(pg)?pg:(['freq','dyn','delay','channel'].includes(page)?page:'freq')}refresh()}
+function wireConsole(){const C=$('console');
+ C.querySelectorAll('.strip').forEach(e=>{const ch=+e.dataset.ch;
+  e.onclick=ev=>{if(ev.target.closest('[data-go],button,.fader,.meter,[data-pv]'))return;selectCh(ch)};
+  e.oncontextmenu=ev=>{ev.preventDefault();stripMenu(ch,ev.clientX,ev.clientY)};
+});
+ C.querySelectorAll('[data-go]').forEach(e=>e.onclick=()=>{const g=e.dataset.go;
+  if(g=='main'){const ch=+e.closest('.strip').dataset.ch,now=Date.now();if(lastHead.ch==ch&&now-lastHead.t<400){lastHead={};renameCh(ch);return}lastHead={ch,t:now}}if(g=='sys'){sel={t:'sys'};page='sys';refresh();return}
+  const ch=+e.closest('.strip').dataset.ch;if(g=='xo'){focus={k:'hp'};selectCh(ch,'freq')}else selectCh(ch,g=='main'?null:g)});
+ C.querySelectorAll('[data-mute]').forEach(e=>e.onclick=()=>{const ch=+e.dataset.mute;edit('mute'+ch,s=>{const x=ch<4?s.inputs[ch]:s.outputs[ch-4];x.mute=!x.mute});if(ch>=4)solo=null});
+ C.querySelectorAll('[data-pol]').forEach(e=>e.onclick=()=>{const ch=+e.dataset.pol;edit('pol'+ch,s=>{const x=ch<4?s.inputs[ch]:s.outputs[ch-4];x.phase_invert=!x.phase_invert})});
+ C.querySelectorAll('[data-solo]').forEach(e=>e.onclick=()=>toggleSolo(+e.dataset.solo));
+ C.querySelectorAll('[data-route]').forEach(e=>e.onclick=()=>{const[k,i]=e.dataset.route.split(',').map(Number);edit('route',s=>s.outputs[k].matrix^=1<<i)});
+ C.querySelectorAll('[data-mreset],[data-pv]').forEach(e=>e.onclick=()=>resetMeter(+(e.dataset.mreset??e.dataset.pv)));
+ $('clrClip').onclick=()=>{M.forEach((m,i)=>resetMeter(i))};
+ C.querySelectorAll('[data-fader]').forEach(fd=>{const ch=+fd.dataset.fader,get=()=>ch<4?D.state.inputs[ch]:D.state.outputs[ch-4];
+  const show=()=>{for(const m of members(ch)){const f=C.querySelector(`[data-fader="${m}"]`),x=chObj(D.state,m),p=gRaw(x.gain_db)/400;if(!f)continue;
+   f.querySelector('.knob').style.top=`calc(6px + (100% - 12px)*${1-p})`;f.querySelector('.fill').style.height=`calc((100% - 12px)*${p})`;
+   const gv=C.querySelector(`[data-gv="${m}"]`);gv.textContent=x.mute?'muted':fmtDb(x.gain_db)}};
+  let acc=0,y0=0;
+  fd.onpointerdown=e=>{if(e.button)return;keyFader=ch;C.querySelectorAll('.fader').forEach(f=>f.classList.toggle('keyed',f==fd));dragging=true;fd.setPointerCapture(e.pointerId);y0=e.clientY;acc=gRaw(get().gain_db)};
+  fd.onpointermove=e=>{if(!dragging||!fd.hasPointerCapture(e.pointerId))return;const h=fd.clientHeight-12;acc-= (e.clientY-y0)*400/h*(e.shiftKey?.2:1);y0=e.clientY;acc=clamp(acc,0,400);
+   const d=gDb(acc);if(d!==get().gain_db){edit('fader'+ch,s=>{(ch<4?s.inputs[ch]:s.outputs[ch-4]).gain_db=d},true);show();drawEditor()}};
+  fd.onpointerup=e=>{dragging=false;refresh()};
+  fd.ondblclick=()=>edit('fader'+ch,s=>{(ch<4?s.inputs[ch]:s.outputs[ch-4]).gain_db=0});
+  fd.onwheel=e=>{e.preventDefault();const d=clamp(get().gain_db+(e.deltaY<0?.5:-.5),-60,12);edit('fader'+ch,s=>{(ch<4?s.inputs[ch]:s.outputs[ch-4]).gain_db=gDb(gRaw(d))},true);show();drawEditor();clearTimeout(fd.t);fd.t=setTimeout(refresh,500)}})}
+
+// ---------- Live page: levels, mute and solo with big faders (rows on a phone) ----------
+const phone=()=>matchMedia('(max-width:700px)').matches;
+let mode=localStorage.getItem('dsp_mode')||(phone()?'live':'setup'),liveLayout='';
+function setMode(m){mode=m;localStorage.setItem('dsp_mode',m);document.body.classList.toggle('live',m=='live');closePop();closeMenu();
+ document.querySelectorAll('#modeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.mode==m));refresh()}
+document.querySelectorAll('#modeSeg button').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
+document.body.classList.toggle('live',mode=='live');document.querySelectorAll('#modeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.mode==mode));
+function renderLive(){if(!D)return;const s=D.state,L=$('live');if(L.contains(document.activeElement)&&document.activeElement.matches('input'))return;
+ liveLayout=phone()?'rows':'cols';const nm=ch=>esc(chObj2(s,ch).name)||chTag(ch),col=ch=>ch<4?IC:OC[ch-4],tag=ch=>ch<4?'ABCD'[ch]:ch-3;
+ const gtxt=x=>x.mute?'muted':fmtDb(x.gain_db)+' dB';
+ const btns=ch=>`<button class="m ${chObj2(s,ch).mute?'on':''}" data-lmute="${ch}">${liveLayout=='rows'?'M':'Mute'}</button>${ch>=4?`<button class="s ${solo&&solo.k==ch-4?'on':''}" data-lsolo="${ch-4}">${liveLayout=='rows'?'S':'Solo'}</button>`:''}`;
+ const clr=`<button class="ghost" id="lvClr">Clear clip lights</button>`;
+ if(liveLayout=='cols'){
+  const c=ch=>{const x=chObj2(s,ch);return `<div class="lvc ${x.mute?'mut':''}" style="--c:${col(ch)}" data-lch="${ch}"><div class="lvn"><b>${tag(ch)}</b>${nm(ch)}</div>
+   <div class="lvg num ${x.mute?'mut':''}" data-lvg="${ch}" title="Tap to type a level">${gtxt(x)}</div><div class="lvp" data-pv="${ch}" title="Highest level since reset — tap to reset">${MINUS}∞</div>
+   <div class="lvf"><div class="fader ${keyFader==ch?'keyed':''}" data-lfader="${ch}" title="Drag · Shift = fine · double-click = 0 dB · wheel ±0.5 dB · after touching it: ↑/↓"><div class="trk"></div><div class="zero" style="bottom:calc(6px + (100% - 12px)*0.7)"></div><div class="fill" style="background:${col(ch)}"></div><div class="knob"></div></div>
+   <div class="meter" data-mreset="${ch}"><canvas data-meter="${ch}"></canvas></div></div><div class="lvb">${btns(ch)}</div></div>`};
+  L.innerHTML=`<div class="lvhead"><h1>Live</h1><span class="sub">Levels, mute and solo. Drag a fader, or touch it and use ↑ ↓ (Shift = 0.1 dB). Tap a level to type it.</span><span class="spacer"></span>${clr}</div>
+   <div class="lvgrid"><div class="lvgrp"><span class="cap">Inputs</span><div class="lvcols">${[0,1,2,3].map(c).join('')}</div></div><div class="lvgrp"><span class="cap">Outputs</span><div class="lvcols">${[4,5,6,7].map(c).join('')}</div></div></div>`}
+ else{
+  const r=ch=>{const x=chObj2(s,ch);return `<div class="lvr" style="--c:${col(ch)}" data-lch="${ch}"><div class="lvrh"><b>${tag(ch)}</b><span class="nm">${nm(ch)}</span><span class="lvg num ${x.mute?'mut':''}" data-lvg="${ch}">${gtxt(x)}</span>${btns(ch)}</div>
+   <div class="hfader ${keyFader==ch?'keyed':''}" data-hfader="${ch}"><div class="trk"></div><div class="zero" style="left:calc(14px + (100% - 28px)*0.7)"></div><div class="fill"></div><div class="knob"></div></div>
+   <canvas class="hmeter" data-hmeter="${ch}" data-mreset="${ch}"></canvas></div>`};
+  L.innerHTML=`<div class="lvhead"><h1>Live</h1><span class="spacer"></span>${clr}</div><div class="lvrows"><div class="lvsec">Inputs</div>${[0,1,2,3].map(r).join('')}<div class="lvsec">Outputs</div>${[4,5,6,7].map(r).join('')}</div>`}
+ liveShow();wireLive()}
+// move the live faders and level texts to the current values
+function liveShow(){if(!D)return;const s=D.state;
+ document.querySelectorAll('[data-lfader]').forEach(f=>{const p=gRaw(chObj2(s,+f.dataset.lfader).gain_db)/400;f.querySelector('.knob').style.top=`calc(6px + (100% - 12px)*${1-p})`;f.querySelector('.fill').style.height=`calc((100% - 12px)*${p})`});
+ document.querySelectorAll('[data-hfader]').forEach(f=>{const p=gRaw(chObj2(s,+f.dataset.hfader).gain_db)/400;f.querySelector('.knob').style.left=`calc(14px + (100% - 28px)*${p})`;f.querySelector('.fill').style.width=`calc((100% - 28px)*${p})`});
+ document.querySelectorAll('#live [data-lvg]').forEach(g=>{if(g.tagName=='INPUT')return;const x=chObj2(s,+g.dataset.lvg);g.textContent=x.mute?'muted':fmtDb(x.gain_db)+' dB';g.classList.toggle('mut',x.mute)})}
+function wireLive(){const L=$('live');
+ L.querySelectorAll('[data-lmute]').forEach(e=>e.onclick=()=>{const ch=+e.dataset.lmute;edit('mute'+ch,s=>{const x=chObj2(s,ch);x.mute=!x.mute});if(ch>=4)solo=null});
+ L.querySelectorAll('[data-lsolo]').forEach(e=>e.onclick=()=>toggleSolo(+e.dataset.lsolo));
+ L.querySelectorAll('[data-mreset],[data-pv]').forEach(e=>e.onclick=()=>resetMeter(+(e.dataset.mreset??e.dataset.pv)));
+ $('lvClr').onclick=()=>M.forEach((m,i)=>resetMeter(i));
+ L.querySelectorAll('[data-lvg]').forEach(g=>g.onclick=()=>{const ch=+g.dataset.lvg,inp=document.createElement('input');inp.className='lvin num';inp.dataset.lvg=ch;inp.inputMode='decimal';
+  inp.value=chObj2(D.state,ch).gain_db.toFixed(1);g.replaceWith(inp);inp.focus();inp.select();let done=false;
+  const fin=ok=>{if(done)return;done=true;const v=num(inp.value);if(ok&&v!=null)edit('fader'+ch,s=>{chObj2(s,ch).gain_db=gDb(gRaw(clamp(Math.round(v*10)/10,-60,12)))});inp.replaceWith(g);liveShow();later()};
+  inp.onkeydown=e=>{if(e.key=='Enter'){e.preventDefault();fin(true)}else if(e.key=='Escape'){e.stopPropagation();fin(false)}};inp.onblur=()=>fin(true)});
+ L.querySelectorAll('[data-lfader],[data-hfader]').forEach(fd=>{const vert=fd.hasAttribute('data-lfader'),ch=+(vert?fd.dataset.lfader:fd.dataset.hfader),get=()=>chObj2(D.state,ch);
+  let acc=0,z0=0,moved=false;const len=()=>(vert?fd.clientHeight-12:fd.clientWidth-28),pos=e=>vert?-e.clientY:e.clientX;
+  const set=d=>{if(d!==get().gain_db){edit('fader'+ch,s=>{chObj2(s,ch).gain_db=d},true);liveShow()}};
+  fd.onpointerdown=e=>{if(e.button)return;keyFader=ch;L.querySelectorAll('.fader,.hfader').forEach(f=>f.classList.toggle('keyed',f==fd));dragging=true;moved=false;fd.setPointerCapture(e.pointerId);z0=pos(e);acc=gRaw(get().gain_db)};
+  fd.onpointermove=e=>{if(!dragging||!fd.hasPointerCapture(e.pointerId))return;const dz=pos(e)-z0;if(!moved&&Math.abs(dz)<3)return;moved=true;
+   acc=clamp(acc+dz*400/len()*(e.shiftKey?.2:1),0,400);z0=pos(e);set(gDb(acc))};
+  fd.onpointerup=fd.onpointercancel=()=>{dragging=false;later()};
+  let lastTap=0;fd.addEventListener('pointerup',()=>{if(moved)return;const t=Date.now();if(t-lastTap<350){edit('fader'+ch,s=>{chObj2(s,ch).gain_db=0});liveShow()}lastTap=t});
+  fd.onwheel=e=>{e.preventDefault();set(gDb(gRaw(clamp(get().gain_db+(e.deltaY<0?.5:-.5),-60,12))));clearTimeout(fd.t);fd.t=setTimeout(later,500)}})}
+// a horizontal level meter (phone rows)
+function drawHMeter(cv,i){const r=fit(cv);if(!r)return;const[g,W,Hh]=r,m=M[i],x=db=>W*mpos(db);g.clearRect(0,0,W,Hh);
+ g.fillStyle='#0c0e11';g.beginPath();g.roundRect(0,0,W-10,Hh,2);g.fill();
+ const live=LV&&LV.live;if(live&&m.disp>-79){for(const[lo,hi]of[[-80,0],[0,6],[6,11],[11,15]]){if(m.disp<=lo)break;g.fillStyle=lcol(lo+.01);g.fillRect(x(lo)*(W-10)/W,0,(x(Math.min(m.disp,hi))-x(lo))*(W-10)/W,Hh)}
+  if(m.peak>-79){g.fillStyle=lcol(m.peak);g.fillRect(x(m.peak)*(W-10)/W-1,0,2,Hh)}}
+ g.fillStyle=m.clip?'#ec554e':'#23272e';g.fillRect(W-7,0,7,Hh);g.fillStyle='#ffffff22';const z=x(0)*(W-10)/W;g.fillRect(z,0,1,Hh)}
+
+// ---------- editor ----------
+function seg(items,cur,attr){return `<div class="seg">${items.map(([v,l])=>`<button class="${v==cur?'on':''}" data-${attr}="${v}">${l}</button>`).join('')}</div>`}
+function renderEditor(){if(!D)return;const s=D.state;let dot,title,sub,tabs='',pills='';
+ if(sel.t=='sys'){dot=IC;title='System';sub='all outputs and how they add up'}
+ else if(sel.t=='out'){const o=s.outputs[sel.i];dot=OC[sel.i];title='Output '+(sel.i+1);sub=o.name;
+  tabs=seg([['freq','Frequency'],['dyn','Dynamics'],['delay','Delay'],['channel','Channel']],page,'page');
+  if(page=='freq')pills=`<div class="tog"><button class="${showSum?'on':''}" id="sumBtn" title="Acoustic sum with the other ways of this speaker">Sum</button><button class="${showOthers?'on':''}" id="othBtn">Other ways</button></div>`}
+ else{const x=s.inputs[sel.i];dot=IC;title='Input '+'ABCD'[sel.i];sub=x.name;tabs=seg([['gate','Gate'],['channel','Channel']],page,'page')}
+ const lch=sel.t=='out'?4+sel.i:sel.t=='in'?sel.i:null,lw=lch==null?[]:members(lch).filter(c=>c!=lch);
+ $('edhead').innerHTML=`<span class="dot" style="background:${dot};width:10px;height:10px"></span><h1>${title}</h1><span class="sub">${esc(sub)}</span>${lw.length?`<span class="sub" style="display:flex;gap:6px;align-items:center;color:var(--t2)">${LINK_SVG(dot)}linked with ${lw.map(chTag).join(', ')}</span>`:''}<div id="edtabs">${tabs}</div><div class="spacer"></div>${pills}${libKinds().length?`<button class="libbtn" id="libBtn" title="Part presets for this page: save this section, or apply a saved one (built-in limiters, gates, crossovers, flat EQ …)"><svg width="14" height="13" viewBox="0 0 14 13" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M7 2.5L1 1v9.5L7 12l6-1.5V1L7 2.5zM7 2.5V12"/></svg>Library</button>`:''}`;
+ if($('libBtn'))$('libBtn').onclick=openLib;
+ $('edhead').querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>{page=b.dataset.page;refresh()});
+ if($('sumBtn')){$('sumBtn').onclick=()=>{showSum=!showSum;renderEditor()};$('othBtn').onclick=()=>{showOthers=!showOthers;renderEditor()}}
+ const B=$('edbody');
+ if(page=='freq'||page=='sys'){B.innerHTML=`<div class="panel graph"><canvas id="gcv"></canvas></div><div class="panel insp" id="insp"></div>`;wireGraph()}
+ else if(page=='dyn'||page=='gate'){B.innerHTML=`<div class="panel graph" style="flex:0 0 min(42%,440px)"><canvas id="tcv"></canvas></div><div class="panel graph"><canvas id="hcv"></canvas></div><div class="panel insp" id="insp"></div>`;wireDyn()}
+ else if(page=='delay'){B.innerHTML=delayPage();wireDelay();dlRender()}
+ else{B.innerHTML=`<div class="cards" id="insp"></div>`}
+ renderInsp();drawEditor()}
+function refresh(){renderTop();if(mode=='live'){renderLive();return}renderConsole();const a=document.activeElement;if(a&&$('editor').contains(a)&&a.matches('input,select,textarea')){drawEditor();return}renderEditor()}
+
+// ---------- frequency graph ----------
+let GM=null,hover=null,drag=null;
+function gmap(W,Hh){const L=40,R=W-58,T=14,B=Hh-24,lo=-30,hi=18;
+ return{L,R,T,B,lo,hi,x:f=>L+Math.log10(f/20)/3*(R-L),f:x=>20*1000**clamp((x-L)/(R-L),0,1),y:d=>B-(clamp(d,lo,hi)-lo)/(hi-lo)*(B-T),d:y=>lo+(B-y)/(B-T)*(hi-lo)}}
+function bandPos(o,b){const y=[0,1,2].includes(b.kind)?b.gain_db+o.gain_db:o.gain_db;return[GM.x(b.freq_hz),GM.y(y)]}
+function hit(x,y){const o=D.state.outputs[sel.i];
+ if(x>GM.R+6&&Math.abs(y-GM.y(o.gain_db))<12)return{k:'level'};
+ let best=null,bd=13;o.peq.forEach((b,i)=>{const[bx,by]=bandPos(o,b),d=Math.hypot(bx-x,by-y);if(d<bd){bd=d;best={k:'band',i}}});if(best)return best;
+ for(const w of['hp','lp']){const f=(w=='hp'?o.lowcut:o.highcut).freq_hz;if(Math.abs(GM.x(f)-x)<16&&Math.abs(y-(GM.B-11))<10)return{k:w}}return null}
+function drawGrid(g,W,Hh){const m=GM;g.font='10px "Segoe UI",system-ui';
+ for(const f of[20,30,40,50,60,70,80,90,100,200,300,400,500,600,700,800,900,1000,2000,3000,4000,5000,6000,7000,8000,9000,10000,20000]){
+  const major=[20,50,100,200,500,1000,2000,5000,10000,20000].includes(f);g.strokeStyle=major?'#22262d':'#191c21';g.beginPath();g.moveTo(m.x(f)+.5,m.T);g.lineTo(m.x(f)+.5,m.B);g.stroke();
+  if(major){g.fillStyle='#6c737d';g.textAlign='center';g.fillText(fmtHz(f),m.x(f),m.B+15)}}
+ for(let d=m.lo;d<=m.hi;d+=6){g.strokeStyle=d==0?'#333841':'#1d2026';g.beginPath();g.moveTo(m.L,m.y(d)+.5);g.lineTo(m.R,m.y(d)+.5);g.stroke();
+  g.fillStyle='#6c737d';g.textAlign='right';g.fillText(d>0?'+'+d:d<0?MINUS+(-d):'0',m.L-6,m.y(d)+3)}}
+function line(g,c,col,w,dash){g.strokeStyle=col;g.lineWidth=w;g.setLineDash(dash||[]);g.beginPath();c.forEach((d,i)=>{const x=GM.x(FREQS[i]),y=GM.y(d);i?g.lineTo(x,y):g.moveTo(x,y)});g.stroke();g.setLineDash([])}
+function drawEditor(fromAnim){if(!D)return;if(page=='freq')drawFreq();else if(page=='sys')drawSys();else if(page=='dyn'||page=='gate')drawDyn()}
+function pill(g,x,y,t,col,on,f){g.font='600 10px "Segoe UI",system-ui';const w=g.measureText(t).width+12;g.fillStyle=on?col:'#1a1d22';g.strokeStyle=col;g.lineWidth=f?2:1;
+ g.setLineDash(on?[]:[3,2]);g.beginPath();g.roundRect(x-w/2,y-8,w,16,8);g.fill();g.stroke();g.setLineDash([]);g.fillStyle=on?'#0b0d10':col;g.textAlign='center';g.fillText(t,x,y+3.5)}
+function drawFreq(){const r=fit($('gcv'));if(!r)return;const[g,W,Hh]=r;GM=gmap(W,Hh);g.clearRect(0,0,W,Hh);drawGrid(g,W,Hh);
+ const s=D.state,k=sel.i,o=s.outputs[k],col=OC[k];
+ if(showOthers)s.outputs.forEach((p,j)=>{if(j!=k)line(g,curveDb(p),OC[j]+'55',1.2)});
+ if(showSum){const grp=[k,...groupOf(k)];if(grp.length>1)line(g,sumOf(grp),'#9ca3ad',1.4,[5,4])}
+ g.strokeStyle='#4a5058';g.setLineDash([2,4]);g.beginPath();g.moveTo(GM.L,GM.y(o.gain_db));g.lineTo(GM.R,GM.y(o.gain_db));g.stroke();g.setLineDash([]);
+ if(focus.k=='band'&&o.peq[focus.i]&&!o.peq[focus.i].bypass){const c=bandDb(o.peq[focus.i]);g.fillStyle=col+'26';g.beginPath();
+  c.forEach((d,i)=>{const x=GM.x(FREQS[i]),y=GM.y(d+o.gain_db);i?g.lineTo(x,y):g.moveTo(x,y)});g.lineTo(GM.R,GM.y(o.gain_db));g.lineTo(GM.L,GM.y(o.gain_db));g.fill()}
+ drawRew(g,o,k);
+ line(g,curveDb(o),o.mute?'#6c737d':col,2.2);
+ // crossover pills
+ pill(g,GM.x(o.lowcut.freq_hz),GM.B-11,'HP',col,o.lowcut.slope>0,focus.k=='hp');pill(g,GM.x(o.highcut.freq_hz),GM.B-11,'LP',col,o.highcut.slope>0,focus.k=='lp');
+ // bands
+ o.peq.forEach((b,i)=>{const[x,y]=bandPos(o,b),f=focus.k=='band'&&focus.i==i,flat=b.kind==0&&Math.abs(b.gain_db)<.05;const rr=f?9:flat||b.bypass?6.5:7.5;
+  g.beginPath();g.arc(x,y,rr,0,7);if(b.bypass){g.fillStyle='#1a1d22';g.fill();g.strokeStyle='#6c737d';g.lineWidth=1.3;g.stroke()}
+  else{g.fillStyle=flat&&!f?col+'88':col;g.fill();if(f){g.strokeStyle='#fff';g.lineWidth=2;g.stroke()}}
+  g.fillStyle=b.bypass?'#a3a9b2':'#0b0d10';g.font='700 10px "Segoe UI",system-ui';g.textAlign='center';g.fillText(i+1,x,y+3.5);
+  if(f||(drag&&drag.k=='band'&&drag.i==i)){const t=fmtHz(b.freq_hz)+' Hz'+([0,1,2].includes(b.kind)?'  '+fmtDb(b.gain_db)+' dB':'')+'  Q '+b.q.toFixed(2);
+   g.font='11px "Segoe UI",system-ui';const w=g.measureText(t).width+12,tx=clamp(x-w/2,GM.L+2,GM.R-w-2),ty=y-rr-26<GM.T?y+rr+6:y-rr-26;
+   g.fillStyle='#23272ef0';g.beginPath();g.roundRect(tx,ty,w,20,5);g.fill();g.fillStyle='#e4e7eb';g.textAlign='left';g.fillText(t,tx+6,ty+14)}});
+ // level tab
+ const ly=GM.y(o.gain_db),lf=focus.k=='level';g.fillStyle=lf?col:'#23272e';g.strokeStyle=col;g.lineWidth=1;g.beginPath();g.roundRect(GM.R+8,ly-10,46,20,4);g.fill();g.stroke();
+ g.fillStyle=lf?'#0b0d10':'#e4e7eb';g.font='600 11px "Segoe UI",system-ui';g.textAlign='center';g.fillText(fmtDb(o.gain_db),GM.R+31,ly+4);
+ g.fillStyle='#6c737d';g.font='10px "Segoe UI",system-ui';g.fillText('Level',GM.R+31,ly-14);
+ // pointer readout + hint
+ g.textAlign='right';g.font='11px "Segoe UI",system-ui';g.fillStyle='#a3a9b2';
+ if(hover)g.fillText(fmtHz(GM.f(hover[0]))+' Hz   '+fmtDb(GM.d(hover[1]))+' dB',GM.R-4,GM.T+12);
+ g.textAlign='left';g.fillStyle='#4a5058';
+ {const hints=['Drag points · wheel = width · double-click empty space adds a band, a band flattens it','Drag points · double-tap adds a band, a band flattens it','Drag points'],room=GM.R-GM.L-12;
+  const h=hints.find(s=>g.measureText(s).width<=room);if(h)g.fillText(h,GM.L+6,GM.T+12)}}
+function drawSys(){const r=fit($('gcv'));if(!r)return;const[g,W,Hh]=r;GM=gmap(W,Hh);g.clearRect(0,0,W,Hh);drawGrid(g,W,Hh);const s=D.state;
+ s.outputs.forEach((o,k)=>line(g,curveDb(o),o.mute?'#4a5058':OC[k],1.8));let n=0;
+ s.inputs.forEach((x,i)=>{const outs=[0,1,2,3].filter(k=>s.outputs[k].matrix>>i&1&&!s.outputs[k].mute);if(outs.length>1){const c=sumOf(outs);line(g,c,'#c3c8cf',1.3,[5,4]);
+  g.fillStyle='#a3a9b2';g.font='10px "Segoe UI",system-ui';g.textAlign='right';g.fillText('sum In '+'ABCD'[i],GM.R-4-n*62,GM.y(c[NPT-1])-6);n++}})}
+function wireGraph(){const cv=$('gcv');const pos=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+ cv.onpointerleave=()=>{hover=null;if(!drag)drawEditor()};
+ if(page!='freq')return;
+ cv.onpointerdown=e=>{if(e.button)return;const[x,y]=pos(e),h=hit(x,y);if(!h)return;focus=h;const o=D.state.outputs[sel.i];
+  let ox=0,oy=0;if(h.k=='band'){const[bx,by]=bandPos(o,o.peq[h.i]);ox=bx-x;oy=by-y}else if(h.k=='level')oy=GM.y(o.gain_db)-y;else ox=GM.x((h.k=='hp'?o.lowcut:o.highcut).freq_hz)-x;
+  drag={...h,ox,oy};dragging=true;cv.setPointerCapture(e.pointerId);renderInsp();drawFreq()};
+ cv.onpointermove=e=>{const[x,y]=pos(e);hover=[x,y];
+  if(!drag){const h=hit(x,y);cv.style.cursor=h?(h.k=='level'?'ns-resize':h.k=='band'?'grab':'ew-resize'):'crosshair';drawFreq();return}
+  const k=sel.i,X=x+drag.ox,Y=y+drag.oy;
+  edit('drag'+k+drag.k+(drag.i??''),s=>{const o=s.outputs[k];
+   if(drag.k=='band'){const b=o.peq[drag.i];b.freq_hz=snapF(GM.f(X));if([0,1,2].includes(b.kind))b.gain_db=clamp(r1(GM.d(Y)-o.gain_db),-12,12);b.bypass=false}
+   else if(drag.k=='level')o.gain_db=gDb(gRaw(GM.d(Y)));
+   else (drag.k=='hp'?o.lowcut:o.highcut).freq_hz=snapF(GM.f(X))},true);
+  drawFreq();renderInsp();updateStripText()};
+ cv.onpointerup=()=>{if(drag){drag=null;dragging=false;refresh()}};
+ cv.ondblclick=e=>{const[x,y]=pos(e),h=hit(x,y),k=sel.i,o=D.state.outputs[k];
+  if(!h){let i=o.peq.findIndex(b=>b.bypass);if(i<0)i=o.peq.findIndex(b=>b.kind==0&&Math.abs(b.gain_db)<.05);if(i<0){toast('All 7 bands are in use — flatten one first');return}
+   edit('add',s=>{const b=s.outputs[k].peq[i];b.kind=0;b.bypass=false;b.freq_hz=snapF(GM.f(x));b.gain_db=clamp(r1(GM.d(y)-o.gain_db),-12,12);b.q=qOf(25)});focus={k:'band',i};refresh();return}
+  focus=h;if(h.k=='band')edit('flat',s=>{s.outputs[k].peq[h.i].gain_db=0});
+  else if(h.k=='level')edit('lvl',s=>{s.outputs[k].gain_db=0});
+  else edit('xo',s=>{const f=h.k=='hp'?s.outputs[k].lowcut:s.outputs[k].highcut;f.slope=f.slope?0:10})};
+ cv.onwheel=e=>{const[x,y]=pos(e),h=hit(x,y)||(focus.k=='band'?focus:null);if(!h)return;e.preventDefault();const k=sel.i,up=e.deltaY<0;focus=h;
+  edit('wheel'+h.k+(h.i??''),s=>{const o=s.outputs[k];if(h.k=='band'){const b=o.peq[h.i];b.q=qOf(clamp(qIdx(b.q)+(up?1:-1),0,qMax(b.kind)))}
+   else if(h.k=='level')o.gain_db=gDb(gRaw(o.gain_db)+(up?1:-1));else{const f=h.k=='hp'?o.lowcut:o.highcut;f.slope=clamp(f.slope+(up?1:-1),0,10)}},true);
+  drawFreq();renderInsp();clearTimeout(cv.t);cv.t=setTimeout(refresh,450)}}
+function updateStripText(){const k=sel.i,o=D.state.outputs[k],gv=document.querySelector(`[data-gv="${4+k}"]`);if(gv)gv.textContent=o.mute?'muted':fmtDb(o.gain_db)}
+
+// ---------- inspector fields ----------
+let FH={},fid=0,stepT=null;
+function later(){clearTimeout(stepT);stepT=setTimeout(()=>{renderTop();if(mode=='live')renderLive();else renderConsole()},300)}
+function field(label,val,commit,step,extra){const id='f'+(fid++);FH[id]={commit,step};return `<div class="frow"><label>${label}</label><input id="${id}" class="num" value="${esc(val)}" ${extra||''}></div>`}
+function select(label,opts,cur,onch){const id='f'+(fid++);FH[id]={change:onch};return `<div class="frow"><label>${label}</label><select id="${id}">${opts.map(([v,l])=>`<option value="${v}" ${v==cur?'selected':''}>${esc(l)}</option>`).join('')}</select></div>`}
+function segRow(label,items,cur,on){const id='f'+(fid++);FH[id]={seg:on};return `<div class="frow"><label>${label}</label><div class="seg" id="${id}">${items.map(([v,l])=>`<button class="${v==cur?'on':''}" data-v="${v}">${l}</button>`).join('')}</div></div>`}
+function wireFields(root){root.querySelectorAll('[id^=f]').forEach(e=>{const h=FH[e.id];if(!h)return;
+ if(h.commit){e.onchange=()=>{h.commit(e.value);setTimeout(refresh,0)};e.onkeydown=ev=>{if(ev.key=='Enter'){e.blur()}
+  if(h.step&&(ev.key=='ArrowUp'||ev.key=='ArrowDown')){ev.preventDefault();e.value=h.step(ev.key=='ArrowUp'?1:-1,ev.shiftKey);drawEditor();later()}};
+  e.onwheel=ev=>{if(document.activeElement!==e||!h.step)return;ev.preventDefault();e.value=h.step(ev.deltaY<0?1:-1,ev.shiftKey);drawEditor();later()};e.onfocus=()=>e.select()}
+ if(h.change)e.onchange=()=>{e.blur();h.change(e.value)};
+ if(h.seg)e.querySelectorAll('button').forEach(b=>b.onclick=()=>h.seg(b.dataset.v));
+ if(h.sl)wireSlider(e,h)})}
+const num=t=>{const v=parseFloat(String(t).replace(',','.').replace(MINUS,'-'));return isFinite(v)?v:null};
+function renderInsp(){const I=$('insp');if(!I||!D)return;FH={};fid=0;const s=D.state;
+ if(page=='freq')I.innerHTML=inspFreq(s);else if(page=='sys')I.innerHTML=inspSys(s);else if(page=='dyn')I.innerHTML=inspComp(s);
+ else if(page=='gate')I.innerHTML=inspGate(s);else if(page=='delay')I.innerHTML=inspDelay(s);else I.innerHTML=sel.t=='out'?cardsOut(s):cardsIn(s);
+ I.querySelectorAll('[data-spk]').forEach(e=>{e.onfocus=()=>e.select();e.onchange=()=>{const x=num(e.value);spk[+e.dataset.spk]=x!=null&&x>0?x:0;e.value=spk[+e.dataset.spk]?spk[+e.dataset.spk].toFixed(2)+' m':''}});
+ wireFields(I);I.querySelectorAll('[data-focus]').forEach(e=>e.onclick=ev=>{if(ev.target.closest('[data-act]'))return;const v=e.dataset.focus;focus=v.startsWith('b')?{k:'band',i:+v.slice(1)}:{k:v};renderInsp();drawEditor()});
+ I.querySelectorAll('[data-act]').forEach(e=>e.onclick=()=>ACT[e.dataset.act](e.dataset.arg))}
+const ACT={};
+const PW_SVG='<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3.3 3.3a4 4 0 105.4 0"/><path d="M6 1.2v4"/></svg>';
+function inspFreq(s){const k=sel.i,o=s.outputs[k],P=(fn,key)=>v=>edit(key||'insp',st=>fn(st.outputs[k],v));let top='';
+ const fstep=(get,set)=>(d,sh)=>{let r;edit('fstep',st=>{const x=get(st.outputs[k]);r=fHz(fIdx(x)+d*(sh?5:1));set(st.outputs[k],r)},true);return fmtHz(r)};
+ if(focus.k=='band'){const i=focus.i,b=o.peq[i],g=[0,1,2].includes(b.kind);
+  top=`<div class="ititle"><span class="dot" style="background:${OC[k]}"></span>Band ${i+1}</div>`+
+  select('Type',EQT.map((t,j)=>[j,t]),b.kind,v=>edit('kind',st=>{const x=st.outputs[k].peq[i];x.kind=+v;x.q=qOf(x.kind>=1&&x.kind<=4?10:25)}))+
+  field('Frequency',fmtHz(b.freq_hz)+' Hz',P((x,v)=>{const f=parseHz(v);if(f)x.peq[i].freq_hz=snapF(f)}),fstep(x=>x.peq[i].freq_hz,(x,f)=>x.peq[i].freq_hz=f))+
+  (g?field('Gain',fmtDb(b.gain_db)+' dB',P((x,v)=>{const d=num(v);if(d!=null)x.peq[i].gain_db=clamp(r1(d),-12,12)}),(d,sh)=>{let r;edit('gstep',st=>{const x=st.outputs[k].peq[i];x.gain_db=r=clamp(r1(x.gain_db+d*(sh?1:.1)),-12,12)},true);return fmtDb(r)+' dB'}):'')+
+  (b.kind!=5?field(b.kind==1||b.kind==2?'Slope':'Q',b.q.toFixed(2),P((x,v)=>{const q=num(v);if(q)x.peq[i].q=qOf(Math.min(qIdx(q),qMax(x.peq[i].kind)))}),(d,sh)=>{let r;edit('qstep',st=>{const x=st.outputs[k].peq[i];x.q=r=qOf(clamp(qIdx(x.q)+d*(sh?5:1),0,qMax(x.kind)))},true);return r.toFixed(2)}):'')+
+  segRow('State',[[0,'On'],[1,'Bypass']],b.bypass?1:0,v=>edit('byp',st=>{st.outputs[k].peq[i].bypass=v=='1'}))}
+ else if(focus.k=='hp'||focus.k=='lp'){const w=focus.k=='hp'?'lowcut':'highcut',x=o[w];
+  top=`<div class="ititle"><span class="dot" style="background:${OC[k]}"></span>${focus.k=='hp'?'High-pass (low cut)':'Low-pass (high cut)'}</div>`+
+  select('Slope',SLOPES.map((t,j)=>[j,t]),x.slope,v=>edit('slope',st=>{st.outputs[k][w].slope=+v}))+
+  field('Frequency',fmtHz(x.freq_hz)+' Hz',P((o2,v)=>{const f=parseHz(v);if(f)o2[w].freq_hz=snapF(f)}),fstep(o2=>o2[w].freq_hz,(o2,f)=>o2[w].freq_hz=f))+
+  `<div class="frow"><label>Quick</label><div class="tog">${[[10,'LR 24'],[3,'BW 12'],[0,'Off']].map(([v,l])=>`<button class="${x.slope==v?'on':''}" data-act="slope" data-arg="${w},${v}">${l}</button>`).join('')}</div></div>`}
+ else{top=`<div class="ititle"><span class="dot" style="background:${OC[k]}"></span>Output level</div>`+
+  field('Gain',fmtDb(o.gain_db)+' dB',P((x,v)=>{const d=num(v);if(d!=null)x.gain_db=gDb(gRaw(d))}),(d,sh)=>{let r;edit('lstep',st=>{const x=st.outputs[k];x.gain_db=r=gDb(gRaw(x.gain_db)+d*(sh?10:1))},true);return fmtDb(r)+' dB'})+
+  segRow('Polarity',[[0,'Normal'],[1,'Inverted']],o.phase_invert?1:0,v=>edit('pol',st=>{st.outputs[k].phase_invert=v=='1'}))+
+  segRow('Output',[[0,'On'],[1,'Muted']],o.mute?1:0,v=>edit('mute',st=>{st.outputs[k].mute=v=='1'}))}
+ ACT.slope=a=>{const[w,v]=a.split(',');edit('slope',st=>{st.outputs[k][w].slope=+v})};
+ ACT.flatBand=()=>{if(focus.k=='band')edit('flat',st=>{const b=st.outputs[k].peq[focus.i];b.gain_db=0;b.kind=0})};
+ ACT.eqByp=()=>edit('eqbyp',st=>{st.outputs[k].eq_bypass=!st.outputs[k].eq_bypass});
+ ACT.flatAll=async()=>{if(await ask('Flatten all 7 bands of Out '+(k+1)+'?','Every band goes to 0 dB and is switched on. Undo brings them back.','Flatten'))edit('flatall',st=>st.outputs[k].peq.forEach(b=>{b.gain_db=0;b.kind=0;b.bypass=false}))};
+ ACT.rew=()=>openRew(k);
+ ACT.byp=a=>edit('byp'+a,st=>{const b=st.outputs[k].peq[+a];b.bypass=!b.bypass});
+ const it=(f,chip,col,off,name,v)=>{const bi=f[0]=='b'?+f.slice(1):-1,on=bi>=0&&!o.peq[bi].bypass;
+  return `<div class="fitem ${focus.k==f.replace(/\d/,'')&&(f[0]!='b'||focus.i==+f.slice(1))?'on':''}" data-focus="${f}"><span class="chip ${off||o.eq_bypass&&bi>=0?'off':''}" style="background:${col}">${chip}</span><span>${name}</span><span class="v num">${v}</span>${bi>=0?`<button class="pw ${on?'on':''}" style="--c:${col}" data-act="byp" data-arg="${bi}" title="${on?'Bypass this band':'Band bypassed — click to switch on'}">${PW_SVG}</button>`:'<span></span>'}</div>`};
+ const list=[it('hp','H',OC[k],!o.lowcut.slope,'High-pass',o.lowcut.slope?SLOPES[o.lowcut.slope].replace(' ','')+' · '+fmtHz(o.lowcut.freq_hz):'off'),
+  ...o.peq.map((b,i)=>it('b'+i,i+1,OC[k],b.bypass||(b.kind==0&&Math.abs(b.gain_db)<.05),EQT[b.kind],b.bypass?'bypass':fmtHz(b.freq_hz)+([0,1,2].includes(b.kind)?' · '+fmtDb(b.gain_db):'')+' · '+b.q.toFixed(1))),
+  it('lp','L',OC[k],!o.highcut.slope,'Low-pass',o.highcut.slope?SLOPES[o.highcut.slope].replace(' ','')+' · '+fmtHz(o.highcut.freq_hz):'off'),
+  it('level','G',OC[k],false,'Level',fmtDb(o.gain_db)+' dB')].join('');
+ return `<div class="ibody">${top}<div class="flist"><div class="cap" style="margin-bottom:6px;display:flex;align-items:center;gap:8px">Filters<span style="margin-left:auto;text-transform:none;letter-spacing:0;font-weight:400;color:${o.eq_bypass?'var(--warn)':'var(--t3)'}">${o.eq_bypass?'EQ bypassed':'EQ on'}</span><button class="pw ${o.eq_bypass?'':'on'}" style="--c:${OC[k]}" data-act="eqByp" title="${o.eq_bypass?'The whole EQ is bypassed — click to switch it on':'Bypass all 7 bands at once (the bands keep their settings)'}">${PW_SVG}</button></div>${list}</div></div>
+  <div class="ifoot"><button data-act="flatBand" ${focus.k=='band'?'':'disabled'}>Flatten</button><button data-act="flatAll">Flatten all</button><button data-act="rew">REW…</button></div>${o.eq_bypass?'<div class="hint" style="color:var(--warn)">The whole EQ is bypassed: the 7 bands are not active.</div>':''}`}
+function inspSys(s){ACT.open=a=>{sel={t:'out',i:+a};page='freq';refresh()};
+ const sp=s.inputs.map((x,i)=>{const outs=[0,1,2,3].filter(k=>s.outputs[k].matrix>>i&1);return outs.length>1?`<div style="color:var(--t2);margin:3px 0">In ${'ABCD'[i]} → ${outs.map(k=>'Out '+(k+1)).join(' + ')}</div>`:''}).join('');
+ return `<div class="ibody"><div class="cap" style="margin-bottom:8px">Outputs</div>${s.outputs.map((o,k)=>`<div class="fitem" data-act="open" data-arg="${k}"><span style="width:18px;height:2px;background:${OC[k]}"></span><span><b style="color:var(--t1)">Out ${k+1}</b> ${esc(o.name)}</span><span class="v num">${o.mute?'muted':fmtDb(o.gain_db)+' dB'}</span></div>`).join('')}
+ <div class="cap" style="margin:16px 0 6px">Speakers (inputs feeding several outputs)</div>${sp||'<div class="hint">None — every input feeds at most one output.</div>'}
+ <div class="hint">Predicted from the settings with standard filter formulas; the room and the drivers are not included. Compare with a REW measurement.</div></div>`}
+
+// ---------- dynamics ----------
+const DLO=-60,DHI=20;
+function compOut(x,t,ri,knee){const r=Math.min(RATIOS[ri],1e6);if(!ri)return x;if(knee<=0||x<t-knee/2)return x<=t?x:t+(x-t)/r;
+ if(x>t+knee/2)return t+(x-t)/r;const z=x-t+knee/2;return x+(1/r-1)*z*z/(2*knee)}
+function gateOut(x,t){return t<=-89.5||x>=t?x:Math.max(DLO-10,x-(t-x)*3)}
+let TM=null,HM=null,ddrag=null;
+function tmap(W,Hh){const sz=Math.min(W-56,Hh-46),L=44,T=16;return{L,T,sz,x:d=>L+(d-DLO)/(DHI-DLO)*sz,y:d=>T+sz-(clamp(d,DLO-10,DHI)-DLO)/(DHI-DLO)*sz,d:x=>DLO+(x-L)/sz*(DHI-DLO),dy:y=>DLO+(T+sz-y)/sz*(DHI-DLO)}}
+function drawDyn(){const s=D.state,isC=page=='dyn',ch=isC?4+sel.i:sel.i,col=isC?OC[sel.i]:IC;let r=fit($('tcv'));if(!r)return;let[g,W,Hh]=r;g.clearRect(0,0,W,Hh);TM=tmap(W,Hh);const m=TM;
+ g.font='10px "Segoe UI",system-ui';for(let d=DLO;d<=DHI;d+=10){g.strokeStyle=d==0?'#333841':'#1d2026';g.beginPath();g.moveTo(m.x(d)+.5,m.T);g.lineTo(m.x(d)+.5,m.T+m.sz);g.moveTo(m.L,m.y(d)+.5);g.lineTo(m.L+m.sz,m.y(d)+.5);g.stroke();
+  g.fillStyle='#6c737d';g.textAlign='center';g.fillText(d>0?'+'+d:d<0?MINUS+(-d):'0',m.x(d),m.T+m.sz+14);g.textAlign='right';g.fillText(d>0?'+'+d:d<0?MINUS+(-d):'0',m.L-6,m.y(d)+3)}
+ g.strokeStyle='#2d323a';g.setLineDash([3,3]);g.beginPath();g.moveTo(m.x(DLO),m.y(DLO));g.lineTo(m.x(DHI),m.y(DHI));g.stroke();g.setLineDash([]);
+ let f,thr,on;if(isC){const c=s.outputs[sel.i].comp;on=c.ratio>0;thr=clamp(c.threshold_db,DLO,DHI);f=x=>compOut(x,c.threshold_db,c.ratio,c.knee_db)}else{const gt=s.inputs[sel.i].gate;on=gt.threshold_db>-89.5;thr=on?clamp(gt.threshold_db,DLO,DHI):DLO+3;f=x=>gateOut(x,gt.threshold_db)}
+ g.strokeStyle=on?col:'#6c737d';g.lineWidth=2;g.beginPath();for(let i=0;i<=200;i++){const x=DLO+i/200*(DHI-DLO),y=f(x);i?g.lineTo(m.x(x),m.y(y)):g.moveTo(m.x(x),m.y(y))}g.stroke();
+ const kx=m.x(thr),ky=m.y(isC?f(thr):thr);g.beginPath();g.arc(kx,ky,7,0,7);g.fillStyle=on?col:'#1a1d22';g.fill();g.strokeStyle=on?'#fff':'#6c737d';g.lineWidth=1.5;g.stroke();
+ if(isC&&on){const ey=m.y(f(DHI));g.beginPath();g.arc(m.x(DHI),ey,6,0,7);g.fillStyle='#1a1d22';g.fill();g.strokeStyle=col;g.stroke()}
+ const lv=M[isC?(()=>{const mx=s.outputs[sel.i].matrix;for(let i=0;i<4;i++)if(mx>>i&1)return i;return 0})():ch].disp;
+ if(lv>DLO){g.beginPath();g.arc(m.x(lv),m.y(f(lv)),4,0,7);g.fillStyle='#e4e7eb';g.fill()}
+ g.fillStyle='#6c737d';g.textAlign='left';g.fillText(on?(isC?'drag the knee for threshold, the end for ratio':'drag the point for threshold'):'Off — drag the point or double-click to switch on',m.L+8,m.T+14);
+ g.textAlign='right';g.fillText('in → · out ↑',m.L+m.sz,m.T+m.sz+26);
+ // history
+ r=fit($('hcv'));if(!r)return;[g,W,Hh]=r;g.clearRect(0,0,W,Hh);const L=40,R=W-12,T=30,B=Hh-24;HM={T,B,y:d=>B-(clamp(d,-60,15)+60)/75*(B-T),d:y=>-60+(B-y)/(B-T)*75};
+ g.fillStyle='#6c737d';g.font='10.5px "Segoe UI",system-ui';g.textAlign='left';g.fillText('LEVEL — LAST 10 SECONDS',L-26,16);
+ const mm=M[ch];g.textAlign='right';g.fillStyle='#a3a9b2';g.fillText('now '+(mm.disp>-60?fmtDb(mm.disp):MINUS+'∞')+'   peak '+(mm.max>-60?fmtDb(mm.max):MINUS+'∞'),R,16);
+ g.font='10px "Segoe UI",system-ui';for(let d=-60;d<=10;d+=10){g.strokeStyle='#1d2026';g.beginPath();g.moveTo(L,HM.y(d)+.5);g.lineTo(R,HM.y(d)+.5);g.stroke();g.fillStyle='#6c737d';g.textAlign='right';g.fillText(d>0?'+'+d:d<0?MINUS+(-d):'0',L-6,HM.y(d)+3)}
+ g.strokeStyle='#ec554e66';g.setLineDash([4,3]);g.beginPath();g.moveTo(L,HM.y(11));g.lineTo(R,HM.y(11));g.stroke();g.setLineDash([]);
+ const h=mm.hist,n=200;g.beginPath();h.forEach((d,i)=>{const x=R-(h.length-1-i)/(n-1)*(R-L),y=HM.y(d);i?g.lineTo(x,y):g.moveTo(x,y)});g.strokeStyle=col;g.lineWidth=1.4;g.stroke();
+ if(h.length){g.lineTo(R,B);g.lineTo(R-(h.length-1)/(n-1)*(R-L),B);g.fillStyle=col+'22';g.fill()}
+ const ty=HM.y(isC?s.outputs[sel.i].comp.threshold_db:s.inputs[sel.i].gate.threshold_db);const lim=isC&&LV&&LV.live&&LV.channels[ch].limiting;
+ g.strokeStyle=lim?'#e9a83b':on?'#a3a9b2':'#4a5058';g.lineWidth=1.3;g.beginPath();g.moveTo(L,ty);g.lineTo(R,ty);g.stroke();
+ const tl=!isC&&!on?'gate off':(isC?'threshold ':'gate ')+fmtDb(isC?s.outputs[sel.i].comp.threshold_db:s.inputs[sel.i].gate.threshold_db)+' dB';g.font='10.5px "Segoe UI",system-ui';const tw=g.measureText(tl).width+10,tyy=ty-20<T?ty+4:ty-20;
+ g.fillStyle='#23272e';g.beginPath();g.roundRect(L+6,tyy,tw,16,4);g.fill();g.fillStyle=on?'#e4e7eb':'#6c737d';g.textAlign='left';g.fillText(tl,L+11,tyy+12)}
+function setThr(v){v=Math.round(v*2)/2;if(page=='dyn')edit('thr',s=>{const c=s.outputs[sel.i].comp;c.threshold_db=clamp(v,-90,20);if(!c.ratio)c.ratio=9},true);else edit('thr',s=>{s.inputs[sel.i].gate.threshold_db=clamp(v,-89,20)},true)}
+function wireDyn(){const tc=$('tcv'),hc=$('hcv'),pos=(cv,e)=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+ tc.onpointerdown=e=>{const[x,y]=pos(tc,e),m=TM,s=D.state,isC=page=='dyn';let thr,on;
+  if(isC){const c=s.outputs[sel.i].comp;on=c.ratio>0;thr=clamp(c.threshold_db,DLO,DHI);if(on&&Math.hypot(x-m.x(DHI),y-m.y(compOut(DHI,c.threshold_db,c.ratio,c.knee_db)))<12){ddrag='ratio'}}
+  else{const t=s.inputs[sel.i].gate.threshold_db;on=t>-89.5;thr=on?clamp(t,DLO,DHI):DLO+3}
+  if(!ddrag&&Math.hypot(x-m.x(thr),y-m.y(isC?compOut(thr,thr,s.outputs[sel.i].comp.ratio,s.outputs[sel.i].comp.knee_db):thr))<14)ddrag='thr';
+  if(ddrag){dragging=true;tc.setPointerCapture(e.pointerId)}};
+ tc.onpointermove=e=>{const[x,y]=pos(tc,e),m=TM;if(!ddrag){tc.style.cursor='default';return}
+  if(ddrag=='thr')setThr(page=='dyn'?(m.d(x)+m.dy(y))/2:m.d(x));
+  else{const c=D.state.outputs[sel.i].comp,out=m.dy(y),r=(DHI-c.threshold_db)/Math.max(.01,out-c.threshold_db);let best=1,bd=1e9;
+   RATIOS.forEach((v,i)=>{if(!i)return;const d=Math.abs(Math.log(isFinite(v)?v:40)-Math.log(out<=c.threshold_db+.01?40:Math.min(Math.max(r,1),40)));if(d<bd){bd=d;best=i}});edit('ratio',s=>{s.outputs[sel.i].comp.ratio=best},true)}
+  drawDyn();renderInsp()};
+ tc.onpointerup=()=>{if(ddrag){ddrag=null;dragging=false;refresh()}};
+ tc.ondblclick=()=>{if(page=='dyn')edit('on',s=>{const c=s.outputs[sel.i].comp;c.ratio=c.ratio?0:9});else edit('on',s=>{const g=s.inputs[sel.i].gate;g.threshold_db=g.threshold_db>-89.5?-90:-60})};
+ let hd=false;hc.onpointerdown=e=>{const[x,y]=pos(hc,e),t=page=='dyn'?D.state.outputs[sel.i].comp.threshold_db:D.state.inputs[sel.i].gate.threshold_db;if(Math.abs(y-HM.y(t))<8){hd=true;dragging=true;hc.setPointerCapture(e.pointerId)}};
+ hc.onpointermove=e=>{const[x,y]=pos(hc,e);if(!hd){const t=page=='dyn'?D.state.outputs[sel.i].comp.threshold_db:D.state.inputs[sel.i].gate.threshold_db;hc.style.cursor=Math.abs(y-HM.y(t))<8?'ns-resize':'default';return}setThr(HM.d(y));renderInsp()};
+ hc.onpointerup=()=>{if(hd){hd=false;dragging=false;refresh()}}}
+// a horizontal fader: drag (Shift = fine), wheel, double-click = default
+function slider(label,v,lo,hi,step,log,def,fmt,set,col,input){const id='f'+(fid++);FH[id]={sl:{lo,hi,step,log,def,fmt,set,v,input}};
+ const t=x=>log?Math.log(x/lo)/Math.log(hi/lo):(x-lo)/(hi-lo),p=clamp(t(v),0,1)*100,d=clamp(t(def),0,1)*100;
+ return `<div class="sl" id="${id}" style="--c:${col||'var(--acc)'}"><div class="slh"><label>${label}</label><span class="slv" title="Click to type a value">${esc(fmt(v))}</span></div><div class="slt" title="Drag · Shift = fine · wheel · double-click = default (${esc(fmt(def))})"><i class="f" style="width:${p}%"></i><i class="d" style="left:${d}%"></i><b class="k" style="left:${p}%"></b></div></div>`}
+function wireSlider(e,h){const S=h.sl,tr=e.querySelector('.slt'),t=x=>S.log?Math.log(x/S.lo)/Math.log(S.hi/S.lo):(x-S.lo)/(S.hi-S.lo),
+ vt=u=>{u=clamp(u,0,1);const x=S.log?S.lo*(S.hi/S.lo)**u:S.lo+u*(S.hi-S.lo);return clamp(Math.round(x/S.step)*S.step,S.lo,S.hi)};
+ const show=v=>{const p=clamp(t(v),0,1)*100;e.querySelector('.f').style.width=p+'%';e.querySelector('.k').style.left=p+'%';sv.textContent=S.fmt(v)};
+ const sv=e.querySelector('.slv');
+ let u0=0,x0=0,cur=S.v;const put=(v,q)=>{if(v===cur)return;cur=v;S.set(v,q);show(v);drawEditor()};
+ tr.onpointerdown=ev=>{if(ev.button)return;tr.setPointerCapture(ev.pointerId);dragging=true;const r=tr.getBoundingClientRect();
+  if(!ev.target.classList.contains('k'))put(vt((ev.clientX-r.left)/r.width),true);u0=t(cur);x0=ev.clientX};
+ tr.onpointermove=ev=>{if(!tr.hasPointerCapture(ev.pointerId))return;const w=tr.getBoundingClientRect().width;let u=u0+(ev.clientX-x0)/w*(ev.shiftKey?.15:1);
+  if(ev.shiftKey){u0=u;x0=ev.clientX}put(vt(u),true)};
+ tr.onpointerup=()=>{dragging=false;later()};
+ sv.onclick=()=>{const inp=document.createElement('input');inp.className='num slin';inp.value=S.fmt(cur).replace(/\s*[a-zA-Z]+$/,'');sv.replaceWith(inp);inp.focus();inp.select();
+  let done=false;const fin=ok=>{if(done)return;done=true;if(ok){const x=(S.input||parseVal)(inp.value,S.lo,S.hi);if(x!=null){put(clamp(Math.round(clamp(x,S.lo,S.hi)/S.step)*S.step,S.lo,S.hi));}}inp.replaceWith(sv);sv.textContent=S.fmt(cur);later()};
+  inp.onkeydown=ev=>{if(ev.key=='Enter'){ev.preventDefault();fin(true)}else if(ev.key=='Escape'){ev.stopPropagation();fin(false)}};inp.onblur=()=>fin(true)};
+ tr.ondblclick=()=>{put(S.def);later()};
+ tr.onwheel=ev=>{ev.preventDefault();const n=ev.shiftKey?10:1,dir=ev.deltaY<0?1:-1;let v=cur;
+  if(S.log){v=clamp(Math.round(cur*(1+dir*.05*n)),S.lo,S.hi);if(v==cur)v=clamp(cur+dir,S.lo,S.hi)}else v=clamp(Math.round((cur+dir*S.step*n)/S.step)*S.step,S.lo,S.hi);put(v,true);clearTimeout(tr.t);tr.t=setTimeout(later,300)}}
+// a typed value: "1,5", "−12 dB", "250 ms", "1.2 s" (→ 1200 ms), "off"/"hard" (→ min), "inf" (→ max)
+function parseVal(t,lo,hi){const l=String(t).trim().toLowerCase();if(l=='off'||l=='hard')return lo;if(l.startsWith('inf')||l.startsWith('∞'))return hi;
+ const v=num(l);if(v==null)return null;return /[^m]s$/.test(l)||/^[\d.,\s+-]+s$/.test(l)?v*1000:v}
+function ratioIn(t){const l=String(t).trim().toLowerCase();if(l=='off'||l.startsWith('1:1'))return 0;if(l.startsWith('inf')||l.startsWith('∞'))return RATIOS.length-1;
+ const x=num(l.split(':')[0]);if(x==null)return null;let b=0;RATIOS.forEach((r,i)=>{if(Math.abs(Math.log(Math.min(r,1e3))-Math.log(Math.max(x,1)))<Math.abs(Math.log(Math.min(RATIOS[b],1e3))-Math.log(Math.max(x,1))))b=i});return b}
+const fmtMs=v=>v>=1000?(v/1000).toFixed(2)+' s':Math.round(v)+' ms';
+function msField(label,get,set,lo,hi){return field(label,Math.round(get())+' ms',v=>{const x=num(v);if(x!=null)set(clamp(Math.round(x),lo,hi))},(d,sh)=>{let r;const c=get();r=clamp(Math.round(c*(1+d*(sh?.25:.05))+d),lo,hi);set(r,true);return r+' ms'})}
+function inspComp(s){const k=sel.i,c=s.outputs[k].comp,E=(fn,q)=>edit('comp',st=>fn(st.outputs[k].comp),q),col=OC[k];
+ ACT.compReset=()=>E(x=>{x.threshold_db=20;x.ratio=0;x.knee_db=0;x.attack_ms=50;x.release_ms=500});
+ return `<div class="ibody"><div class="ititle">Compressor / limiter<button style="margin-left:auto;font-weight:400" data-act="compReset" title="Back to the unit's defaults: off, attack 50 ms, release 500 ms, knee 0">Reset</button></div>`+
+ segRow('State',[[0,'Off'],[1,'On']],c.ratio?1:0,v=>E(x=>{x.ratio=v=='1'?(x.ratio||9):0}))+'<div style="height:8px"></div>'+
+ slider('Threshold',c.threshold_db,-90,20,.5,false,20,v=>fmtDb(v)+' dB',(v,q)=>E(y=>y.threshold_db=v,q),col)+
+ slider('Ratio',c.ratio,0,RATIOS.length-1,1,false,9,v=>ratioLabel(Math.round(v)),(v,q)=>E(y=>y.ratio=Math.round(v),q),col,ratioIn)+
+ slider('Knee',c.knee_db,0,12,1,false,0,v=>v<.5?'hard':v+' dB',(v,q)=>E(y=>y.knee_db=Math.round(v),q),col)+
+ slider('Attack',c.attack_ms,1,999,1,true,50,fmtMs,(v,q)=>E(y=>y.attack_ms=v,q),col)+
+ slider('Release',c.release_ms,10,3000,1,true,500,fmtMs,(v,q)=>E(y=>y.release_ms=v,q),col)+
+ `<div class="hint">The light in the output strip shows when the unit reports this limiter working. Ratio steps are estimated from the original editor; the threshold is drawn on the meter scale until it is measured on the unit.</div></div>`}
+function inspGate(s){const i=sel.i,g=s.inputs[i].gate,E=(fn,q)=>edit('gate',st=>fn(st.inputs[i].gate),q),on=g.threshold_db>-89.5;
+ ACT.gateReset=()=>E(x=>{x.threshold_db=-90;x.attack_ms=50;x.hold_ms=100;x.release_ms=500});
+ return `<div class="ibody"><div class="ititle">Noise gate<button style="margin-left:auto;font-weight:400" data-act="gateReset" title="Back to the defaults: off, attack 50 ms, hold 100 ms, release 500 ms">Reset</button></div>`+
+ segRow('State',[[0,'Off'],[1,'On']],on?1:0,v=>E(x=>{x.threshold_db=v=='1'?(on?x.threshold_db:-60):-90}))+'<div style="height:8px"></div>'+
+ slider('Threshold',g.threshold_db,-90,20,.5,false,-90,v=>v<=-89.5?'off':fmtDb(v)+' dB',(v,q)=>E(y=>y.threshold_db=v,q),IC)+
+ slider('Attack',g.attack_ms,1,999,1,true,50,fmtMs,(v,q)=>E(y=>y.attack_ms=v,q),IC)+
+ slider('Hold',g.hold_ms,10,999,1,true,100,fmtMs,(v,q)=>E(y=>y.hold_ms=v,q),IC)+
+ slider('Release',g.release_ms,10,3000,1,true,500,fmtMs,(v,q)=>E(y=>y.release_ms=v,q),IC)+
+ `<div class="hint">Below the threshold the input is closed. Keep it below the quietest wanted passage (−60 dB is a safe start).</div></div>`}
+
+// ---------- delay page: every output on one time line ----------
+const DMAX=680,SMP=1/48,SOUND=343,ZOOMS=[['auto','Auto'],[2,'2 ms'],[10,'10 ms'],[50,'50 ms'],[200,'200 ms']];
+let dlZoom='auto',dlDrag=null,spk=[0,0,0,0];
+const msCm=ms=>ms*SOUND/10,fmtDist=cm=>Math.abs(cm)>=100?(cm/100).toFixed(2)+' m':cm.toFixed(1)+' cm',fmtDms=ms=>ms>=100?ms.toFixed(1)+' ms':ms.toFixed(2)+' ms';
+const snapMs=ms=>clamp(Math.round(ms*48)/48,0,DMAX);
+function niceR(x){for(const v of[1,2,3,5,10,20,30,50,100,200,300,500])if(v>=x)return v;return DMAX}
+function dlInfo(){const O=D.state.outputs,live=[0,1,2,3].filter(k=>O[k].matrix&&!O[k].mute),pool=live.length?live:[0,1,2,3];
+ const first=Math.min(...pool.map(k=>O[k].delay_ms)),max=Math.max(...O.map(o=>o.delay_ms));
+ const range=dlDrag?dlDrag.range:dlZoom=='auto'?niceR(Math.max(max*1.25,1)):Math.max(dlZoom,niceR(max*1.02));return{O,pool,first,range}}
+function dlRender(){const L=$('dlLanes');if(!L)return;const{O,pool,first,range}=dlInfo(),pc=ms=>clamp(ms/range,0,1.02)*100;
+ const raw=range/8,mag=10**Math.floor(Math.log10(raw)),step=[1,2,5,10].map(m=>m*mag).find(v=>v>=raw);let ticks=[];for(let t=0;t<=range+1e-6;t+=step)ticks.push(t);
+ const dec=step<.1?2:step<1?1:0;
+ $('dlTop').innerHTML=`<span style="left:-150px;transform:none;color:var(--t4)">time (ms)</span>`+ticks.map(t=>`<span style="left:${pc(t)}%">${t.toFixed(dec)}</span>`).join('');
+ $('dlBot').innerHTML=`<span style="left:-150px;transform:none;color:var(--t4)">distance</span>`+ticks.map(t=>`<span style="left:${pc(t)}%">${fmtDist(msCm(t))}</span>`).join('');
+ L.innerHTML=`<div class="dgrid">${ticks.map(t=>`<i class="${t==0?'z':''}" style="left:${pc(t)}%"></i>`).join('')}<i class="first" style="left:${pc(first)}%"></i></div>`+
+ O.map((o,k)=>{const counts=pool.includes(k),isF=counts&&Math.abs(o.delay_ms-first)<SMP/2,rel=o.delay_ms-first,col=counts?OC[k]:'var(--t4)',p=pc(o.delay_ms);
+  return `<div class="dlane ${sel.i==k?'sel':''}" data-lane="${k}" title="Drag to change the delay (Shift = fine) · wheel = 1 sample (Shift = 10) · double-click = 0">
+   <div class="dlbl"><div><span class="dot" style="display:inline-block;background:${counts?OC[k]:'var(--t4)'};margin-right:6px"></span><b style="color:${counts?'':'var(--t3)'}">Out ${k+1}</b><span class="n">${esc(o.name)}</span></div>
+   ${!counts?`<div class="hint" style="margin:3px 0 0 14px;color:var(--t4)">${o.matrix?'muted':'no source'}</div>`:isF?'<span class="badge" style="margin-left:12px">plays first</span>':`<div class="mono" style="margin:3px 0 0 14px;font-size:11px;color:var(--t2)">+${fmtDms(rel)} after</div>`}</div>
+   <div class="dtrk"><i class="ln"></i><i class="bar" style="width:${p}%;background:${col}"></i>${counts&&!isF?`<i class="br" style="left:${pc(first)}%;width:${p-pc(first)}%"></i>`:''}
+   <i class="pk" style="left:${p}%;background:${col}"></i><span class="vl" style="${p>70?`right:${100-p}%;margin-right:12px`:`left:${p}%;margin-left:12px`}">${fmtDms(o.delay_ms)} · ${fmtDist(msCm(o.delay_ms))}</span></div></div>`}).join('')}
+function delayPage(){return `<div class="panel dlp"><div class="dlhead"><span class="cap">Time alignment — when each output plays</span>${seg(ZOOMS,dlZoom,'zoom')}</div>
+ <div class="dlax"><i></i><div id="dlTop" style="margin-right:24px"></div></div><div id="dlLanes"></div><div class="dlax"><i></i><div id="dlBot" style="margin-right:24px"></div></div>
+ <div class="hint" style="margin-top:8px">The output with the least delay plays first. Delay the speaker nearest to you by the difference in distance, so all arrive together.</div></div><div class="panel insp" id="insp"></div>`}
+function wireDelay(){const L=$('dlLanes'),B=$('edbody');
+ B.querySelectorAll('[data-zoom]').forEach(b=>b.onclick=()=>{dlZoom=b.dataset.zoom=='auto'?'auto':+b.dataset.zoom;B.querySelectorAll('[data-zoom]').forEach(x=>x.classList.toggle('on',x==b));dlRender()});
+ const setD=(k,v,q)=>{edit('delay'+k,s=>{s.outputs[k].delay_ms=snapMs(v)},q)};
+ L.onpointerdown=e=>{const ln=e.target.closest('[data-lane]');if(!ln||e.button)return;const k=+ln.dataset.lane;
+  const now=Date.now();if(L.last&&L.last.k==k&&now-L.last.t<350){L.last=null;setD(k,0);return}L.last={k,t:now};
+  if(sel.i!=k){sel={t:'out',i:k};renderConsole();renderInsp()}
+  dlDrag={k,range:dlInfo().range,x:e.clientX,w:ln.querySelector('.dtrk').clientWidth};dragging=true;L.setPointerCapture(e.pointerId);dlRender()};
+ L.onpointermove=e=>{if(!dlDrag||!L.hasPointerCapture(e.pointerId))return;const dx=e.clientX-dlDrag.x;if(!dx)return;dlDrag.x=e.clientX;
+  const k=dlDrag.k,cur=D.state.outputs[k].delay_ms;let v=cur+dx*dlDrag.range/dlDrag.w*(e.shiftKey?.1:1);
+  if(e.shiftKey&&snapMs(v)==cur)v=cur+Math.sign(dx)*SMP;v=snapMs(v);if(v==cur)return;
+  if(v>dlDrag.range*.96)dlDrag.range=niceR(v*1.3);setD(k,v,true);dlRender();renderInsp()};
+ L.onpointerup=L.onpointercancel=()=>{if(!dlDrag)return;dlDrag=null;dragging=false;refresh()};
+ L.onwheel=e=>{const ln=e.target.closest('[data-lane]');if(!ln)return;e.preventDefault();const k=+ln.dataset.lane;
+  setD(k,D.state.outputs[k].delay_ms+(e.deltaY<0?1:-1)*(e.shiftKey?10:1)*SMP,true);dlRender();renderInsp();clearTimeout(L.t);L.t=setTimeout(later,300)}}
+function inspDelay(s){const k=sel.i,o=s.outputs[k],E=(fn,q)=>edit('dly',st=>fn(st.outputs[k]),q),{first}=dlInfo(),rel=o.delay_ms-first;
+ ACT.dstep=a=>E(y=>y.delay_ms=snapMs(y.delay_ms+(+a)*SMP));ACT.zero=()=>E(y=>y.delay_ms=0);
+ ACT.align=()=>{const set=[0,1,2,3].filter(j=>spk[j]>0);if(set.length<2){toast('Enter at least two distances');return}const far=Math.max(...set.map(j=>spk[j]));
+  edit('dalign',st=>set.forEach(j=>st.outputs[j].delay_ms=snapMs((far-spk[j])/SOUND*1000)));toastOk('Delays set for '+set.length+' outputs from their distances')};
+ return `<div class="ibody"><div class="ititle"><span class="dot" style="background:${OC[k]}"></span>Out ${k+1} <span class="sub" style="font-weight:400;color:var(--t3)">${esc(o.name)}</span></div>`+
+ field('Time',o.delay_ms.toFixed(3)+' ms',v=>{const x=num(v);if(x!=null)E(y=>y.delay_ms=snapMs(x))},(d,sh)=>{let r;E(y=>{y.delay_ms=r=snapMs(y.delay_ms+d*(sh?10:1)*SMP)},true);dlRender();return r.toFixed(3)+' ms'})+
+ field('Distance',msCm(o.delay_ms).toFixed(1)+' cm',v=>{const x=num(v);if(x!=null)E(y=>y.delay_ms=snapMs(x*10/SOUND))})+
+ field('Samples',String(Math.round(o.delay_ms*48)),v=>{const x=num(v);if(x!=null)E(y=>y.delay_ms=snapMs(Math.round(x)/48))})+
+ `<div class="frow"><label></label><div class="row" style="gap:4px">${[[-1,'−1'],[1,'+1'],[-10,'−10'],[10,'+10']].map(([d,l])=>`<button data-act="dstep" data-arg="${d}" title="samples">${l}</button>`).join('')}<button data-act="zero">Zero</button></div></div>`+
+ `<div class="hint" style="color:${rel>SMP/2?'var(--t2)':'var(--ok)'}">${rel>SMP/2?`Plays ${fmtDms(rel)} (${fmtDist(msCm(rel))}) after the first output.`:'Plays first.'}</div>`+
+ `<div class="cap sec" style="margin-top:18px">Align from speaker distances</div><div class="hint" style="margin:4px 0 8px">Measure from each speaker to where you listen. The farthest gets no delay; nearer ones wait for it.</div>`+
+ ((D.links||[]).slice(4).some(g=>g)?`<div class="hint" style="margin:-4px 0 8px;color:var(--warn)">Linked outputs get the same delay from the unit. Unlink them (Channel page) to align them separately.</div>`:'')+
+ [0,1,2,3].map(j=>`<div class="frow"><label>Out ${j+1}</label><input class="num" data-spk="${j}" value="${spk[j]?spk[j].toFixed(2)+' m':''}" placeholder="— m"></div>`).join('')+
+ `<div class="frow"><label></label><div><button class="primary" data-act="align">Set delays</button></div></div></div>`}
+
+// ---------- channel pages ----------
+function levelRows(get,E){const x=get();return field('Level',fmtDb(x.gain_db)+' dB',v=>{const d=num(v);if(d!=null)E(y=>y.gain_db=gDb(gRaw(d)))},(d,sh)=>{let r;E(y=>{y.gain_db=r=gDb(gRaw(y.gain_db)+d*(sh?10:1))},true);return fmtDb(r)+' dB'})+
+ segRow('Output',[[0,'On'],[1,'Muted']],x.mute?1:0,v=>E(y=>y.mute=v=='1'))+segRow('Polarity',[[0,'Normal'],[1,'Inverted']],x.phase_invert?1:0,v=>E(y=>y.phase_invert=v=='1'))}
+function nameRow(get,E,n){n=n||8;return field('Name',get().name,v=>E(y=>y.name=v.slice(0,n)),null,`maxlength="${n}" style="text-align:left"`)}
+async function copyCh(a,b){if(!await ask(`Copy ${chTag(a)} to ${chTag(b)}?`,`Every setting of ${chTag(a)} goes to ${chTag(b)} (the unit's channel copy); the name and links stay. Undo brings it back.`,'Copy'))return;undoS.push(clone(D.state));tool('copy_channel',{from:a,to:b}).then(r=>{if(r&&!r.error)toastOk('Copied '+chTag(a)+' to '+chTag(b))})}
+function cardsOut(s){const k=sel.i,o=s.outputs[k],E=(fn,q)=>edit('ch',st=>fn(st.outputs[k]),q);
+ ACT.zero=()=>E(y=>y.delay_ms=0);ACT.src=a=>E(y=>y.matrix^=1<<+a);
+ ACT.copy=a=>copyCh(4+k,4+(+a));
+ const dl=field('Delay',o.delay_ms.toFixed(3)+' ms',v=>{const x=num(v);if(x!=null)E(y=>y.delay_ms=clamp(Math.round(x*48)/48,0,680))},(d,sh)=>{let r;E(y=>{y.delay_ms=r=clamp(Math.round((y.delay_ms+d*(sh?1:1/48))*48)/48,0,680)},true);return r.toFixed(3)+' ms'})+
+  field('Distance',(o.delay_ms*34.3).toFixed(1)+' cm',v=>{const x=num(v);if(x!=null)E(y=>y.delay_ms=clamp(Math.round(x/34.3*48)/48,0,680))})+
+  `<div class="frow"><label>Samples</label><span class="num" style="color:var(--t2)">${Math.round(o.delay_ms*48)} at 48 kHz</span></div><div class="frow"><label></label><div class="row" style="gap:6px"><button data-act="zero">Zero</button><button data-act="toDelay" title="Delay tab: every output on one time line">All outputs…</button></div></div>`;
+ ACT.toDelay=()=>{page='delay';refresh()};
+ return `<div class="card"><div class="cap">Name</div>${nameRow(()=>o,E)}</div>
+ <div class="card"><div class="cap">Level &amp; polarity</div>${levelRows(()=>o,E)}</div>
+ <div class="card"><div class="cap">Delay (time alignment)</div>${dl}</div>
+ ${linkCard(4+k)}
+ <div class="card"><div class="cap">Sources</div><div class="tog">${[0,1,2,3].map(i=>`<div><button style="--c:${OC[k]}" class="${o.matrix>>i&1?'on':''}" data-act="src" data-arg="${i}">In ${'ABCD'[i]}</button><div class="minibar"><i data-mini="${i}"></i></div></div>`).join('')}</div><div class="hint">Several sources are summed.</div></div>
+ <div class="card"><div class="cap">Copy settings to</div><div class="tog">${[0,1,2,3].filter(t=>t!=k).map(t=>`<button data-act="copy" data-arg="${t}">Out ${t+1}</button>`).join('')}</div><div class="hint">The unit's channel copy: every setting goes to the other output; its name and links stay. Undo brings it back.</div></div>`}
+function cardsIn(s){const i=sel.i,x=s.inputs[i],E=(fn,q)=>edit('ch',st=>fn(st.inputs[i]),q);
+ ACT.feed=a=>edit('route',st=>st.outputs[+a].matrix^=1<<i);
+ ACT.copyIn=a=>copyCh(i,+a);
+ return `<div class="card"><div class="cap">Name</div>${nameRow(()=>x,E,10)}</div>
+ <div class="card"><div class="cap">Level &amp; polarity</div>${levelRows(()=>x,E)}</div>
+ ${linkCard(i)}
+ <div class="card"><div class="cap">Feeds outputs</div><div class="tog">${[0,1,2,3].map(k=>`<button style="--c:${OC[k]}" class="${s.outputs[k].matrix>>i&1?'on':''}" data-act="feed" data-arg="${k}">Out ${k+1}</button>`).join('')}</div></div>
+ <div class="card"><div class="cap">Signal</div><div class="minibar" style="height:6px"><i data-mini="${i}"></i></div><div class="hint">Live input level (see the meter in the console for peak and clip).</div></div>
+ <div class="card"><div class="cap">Copy this input to</div><div class="tog">${[0,1,2,3].filter(t=>t!=i).map(t=>`<button data-act="copyIn" data-arg="${t}">In ${'ABCD'[t]}</button>`).join('')}</div></div>`}
+
+// ---------- popovers ----------
+function closePop(){document.querySelectorAll('.pop').forEach(p=>p.remove());popKind=null}
+function openPop(kind,anchor,html,right){closePop();popKind=kind;const p=document.createElement('div');p.className='pop';p.innerHTML=html;document.body.appendChild(p);
+ const r=anchor.getBoundingClientRect();p.style.top=(r.bottom+8)+'px';if(right)p.style.right=Math.max(8,innerWidth-r.right)+'px';else p.style.left=Math.max(8,Math.min(r.left,innerWidth-p.offsetWidth-8))+'px';
+ setTimeout(()=>{const off=e=>{if(!p.contains(e.target)&&!anchor.contains(e.target)){closePop();removeEventListener('pointerdown',off,true)}};addEventListener('pointerdown',off,true)});return p}
+$('connPill').onclick=()=>{if(popKind=='conn'){closePop();return}const st=D.status,l=st.link,kind=st.config.kind,on=l.state=='online';
+ const cur=kind=='serial'||kind=='tcp'?'other':kind,fw=((st.unit&&st.unit.version)||'').split(/\s+/)[1]||'';
+ const p=openPop('conn',$('connPill'),`${on||l.state=='syncing'?`<h3 style="margin-bottom:2px">${esc(unitName(st))} ${fw?`<span class="sub" style="font-weight:400;font-size:12px">firmware ${esc(fw)}</span>`:''}</h3><div class="hint" style="margin:0 0 10px">Connected over ${esc(l.transport)} · device ID ${l.device_id}</div>`:`<h3>${l.state=='searching'?'Looking for the unit…':'Not connected'}</h3>`}
+ <div class="cap">Connect over</div><div class="seg" id="tSeg" style="margin-top:4px">${[['usb','USB'],['demo','Demo'],['off','Offline'],['other','Serial / IP']].map(([v,t])=>`<button data-v="${v}" class="${cur==v?'on':''}">${t}</button>`).join('')}</div>
+ <div class="row" style="margin-top:8px"><input id="tAddr" placeholder="serial:COM3 or tcp:192.168.1.50:5000" style="flex:1;${cur=='other'?'':'display:none'}"><button id="tGo"></button></div>
+ <div class="cap sec">Sync with the unit</div><div class="hint" style="margin:0 0 6px">Every change is sent to the unit right away; these are only needed after working offline or when something looks out of step.</div>
+ <div class="row" style="flex-wrap:nowrap"><button id="tRead" style="width:120px;flex:none" ${on?'':'disabled'}>Unit → here</button><span class="hint" style="margin:0">Replace what is shown here with the unit's current settings.</span></div>
+ <div class="row" style="flex-wrap:nowrap;margin-top:6px"><button id="tPush" class="${st.dirty?'primary':''}" style="width:120px;flex:none" ${on?'':'disabled'}>Here → unit</button><span class="hint" style="margin:0">Send every setting shown here to the unit (after offline editing).</span></div>
+ ${st.unit&&st.unit.locked?`<div class="hint" style="color:var(--warn)">The unit is locked with a password.</div><div class="row" style="margin-top:6px"><input id="uPw" type="password" maxlength="4" placeholder="Password" style="width:110px"><button class="primary" id="uGo">Unlock</button></div>`:''}
+ <details style="margin-top:12px"><summary class="cap" style="cursor:pointer">Unit tools and link health</summary>
+ <div class="row" style="margin-top:8px"><label style="color:var(--t2)">Device ID <input id="tId" type="number" min="1" max="250" value="${l.device_id}" style="width:64px"></label><span class="hint" style="margin:0">1 unless the unit was set otherwise</span></div>
+ <div class="row" style="margin-top:6px"><input id="nPw" maxlength="4" placeholder="4 characters" style="width:110px"><button id="nGo" title="From the next connection on the unit must be unlocked with this password (also in the original editor). Write it down: removing a password is not known yet.">Lock with password</button></div>
+ <div class="row" style="margin-top:6px"><button id="fReset" title="Deletes every preset in the unit and sets all values to factory defaults">Factory reset…</button></div>
+ <div class="kv" style="margin-top:8px"><span>State</span><span>${esc(l.detail||l.state)}</span><span>Commands sent</span><span>${l.sent}</span><span>Retries / timeouts</span><span>${l.retries} / ${l.timeouts}</span><span>Bad checksums</span><span>${l.bad_checksums}</span><span>Reconnects</span><span>${l.reconnects}</span><span>Meters</span><span>every ${l.meter_interval_ms??'–'} ms · ${l.meter_misses??0} missed</span></div>
+ <div class="cap sec">Recent</div><div class="log">${(D.log||[]).slice(0,20).map(x=>esc(x.t.toFixed(1)+'s  '+x.text)).join('\n')}</div></details>`);
+ let t=cur;const btn=()=>{const same=t==cur&&(t!='other'||$('tAddr').value.trim()==''),b=$('tGo');
+  b.textContent=same&&on?'Connected':same&&t=='off'?'Working offline':same?'Try again':'Switch connection';b.disabled=same&&(on||t=='off');b.className=b.disabled?'':'primary'};
+ p.querySelectorAll('#tSeg button').forEach(b=>b.onclick=()=>{t=b.dataset.v;p.querySelectorAll('#tSeg button').forEach(x=>x.classList.toggle('on',x==b));$('tAddr').style.display=t=='other'?'':'none';btn()});
+ $('tAddr').oninput=btn;btn();
+ $('tGo').onclick=()=>{const tr=t=='other'?$('tAddr').value.trim():t;if(!tr){toast('Enter serial:COM3 or tcp:host:port');return}tool('set_connection',{transport:tr,device_id:+$('tId').value});closePop()};
+ $('tId').onchange=()=>tool('set_connection',{device_id:clamp(+$('tId').value||1,1,250)}).then(r=>{if(r&&!r.error)toastOk('Device ID '+r.device_id)});
+ $('tRead').onclick=()=>{tool('read_from_unit');toast('Reading all settings from the unit…');closePop()};$('tPush').onclick=()=>{tool('push_all').then(r=>{if(r&&!r.error)toastOk('Sending every setting to the unit')})};
+ if($('uGo'))$('uGo').onclick=()=>tool('unlock_unit',{password:$('uPw').value}).then(r=>{if(r&&!r.error){toastOk('Unit unlocked');closePop()}});
+ $('nGo').onclick=async()=>{const pw=$('nPw').value.trim();if(pw.length!=4){toast('The password must be exactly 4 characters');return}
+  if(!await ask('Lock the unit?',`It will ask for the password "${pw}" from the next connection on (also in the original editor). Write it down.`,'Lock'))return;
+  tool('set_unit_password',{password:pw,confirm:true}).then(r=>{if(r&&!r.error)toastOk('Password set')})};
+ $('fReset').onclick=async()=>{if(!await ask('Factory reset?','Deletes ALL 30 presets in the unit and sets every value to factory defaults. This cannot be undone.','Reset everything',{danger:true}))return;
+  tool('factory_reset',{confirm:true}).then(r=>{if(r&&!r.error){toast('Factory reset — reading the unit again');closePop()}})}};
+let pick=null;
+$('presetPill').onclick=()=>{if(popKind=='preset'){closePop();return}const cur=D.status.current_preset;pick=cur||pick||1;
+ const on=D.status.link.state=='online',P=()=>D.presets[pick-1];
+ const p=openPop('preset',$('presetPill'),`<h3>Presets in the unit</h3><div class="hint" style="margin:-6px 0 8px">Click a slot to pick it · Load or double-click to recall</div>
+ <div class="slots">${D.presets.map(x=>`<div class="slot ${x.slot==cur?'cur':''} ${x.used?'':'empty'}" data-slot="${x.slot}"><b>${String(x.slot).padStart(2,'0')}</b>${esc(x.name||'empty')}${x.used?`<button class="ld primary" data-load="${x.slot}">Load</button>`:''}</div>`).join('')}</div>
+ <div class="cap sec" id="sCap"></div><div class="row"><input id="sName" maxlength="14" placeholder="Preset name" style="flex:1;min-width:0"><button class="primary" id="sGo" ${on?'':'disabled'}>Save</button></div><div class="hint" id="sInfo" style="margin-top:6px"></div>`);
+ const upd=()=>{const x=P();p.querySelectorAll('[data-slot]').forEach(e=>e.classList.toggle('pick',+e.dataset.slot==pick));$('sCap').textContent='Save current settings to slot '+String(pick).padStart(2,'0');
+  $('sInfo').innerHTML=!on?'Connect to the unit to save presets.':x.used?`<span style="color:var(--warn)">Slot ${String(pick).padStart(2,'0')} holds “${esc(x.name)}” — you will be asked before it is replaced.</span>`:`Slot ${String(pick).padStart(2,'0')} is empty.`};
+ $('sName').value=P().used?P().name:D.state.preset_name||'';upd();
+ const recall=async sl=>{const x=D.presets[sl-1];if(!on){toast('Connect to the unit to recall presets');return}
+  if(D.status.dirty&&!await ask('Load preset '+String(sl).padStart(2,'0')+'?','Changes not saved to a preset are replaced (undo still works).','Load'))return;
+  undoS.push(clone(D.state));tool('recall_preset',{slot:sl}).then(r=>{if(r&&!r.error)toastOk('Loaded preset '+String(sl).padStart(2,'0')+' “'+x.name+'”')});closePop()};
+ p.querySelectorAll('[data-slot]').forEach(e=>{e.onclick=ev=>{if(ev.target.dataset.load)return;pick=+e.dataset.slot;const x=P();if(x.used)$('sName').value=x.name;upd()};e.ondblclick=()=>{if(P().used)recall(pick)}});
+ p.querySelectorAll('[data-load]').forEach(b=>b.onclick=()=>recall(+b.dataset.load));
+ const save=async()=>{if(!on)return;const sl=pick,x=P(),name=$('sName').value.trim()||('Preset '+sl);
+  if(x.used&&!await ask('Overwrite preset '+String(sl).padStart(2,'0')+'?',`Slot ${String(sl).padStart(2,'0')} holds “${x.name}”. It will be replaced by the current settings as “${name}”.`,'Overwrite'))return;
+  const r=await tool('store_preset',{slot:sl,name});if(r&&!r.error){closePop();toastOk('Saved to preset '+String(sl).padStart(2,'0')+' “'+name+'”')}};
+ $('sGo').onclick=save;$('sName').onkeydown=e=>{if(e.key=='Enter'){e.preventDefault();save()}}};
+const fmtWhen=t=>{if(!t)return'';const d=new Date(t*1000);return d.toLocaleDateString()+' '+d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})};
+$('savePill').onclick=()=>{if(popKind=='save'){closePop();return}const S=D.sessions||[];
+ const p=openPop('save',$('savePill'),`<h3>Save session on the controller</h3><div class="hint" style="margin:-4px 0 10px">Everything: all settings of the 8 channels, the REW measurements on the EQ graphs and the calibration choices. Presets in the unit hold only the settings.</div>
+ <div class="row"><input id="nName" placeholder="Session name" style="flex:1"><button class="primary" id="nGo">Save</button></div>
+ <div class="cap sec">Saved sessions — click to load</div>${S.length?S.map(x=>`<div class="sess" data-snap="${esc(x.name)}"><div><b>${esc(x.name)}</b><small>${fmtWhen(x.saved_unix)}${x.measurements?' · '+x.measurements+' measurement'+(x.measurements>1?'s':''):''}</small></div><button class="ghost pt" data-parts="${esc(x.name)}" title="Load only some sections (e.g. only the delays) and keep the rest">parts…</button><button class="ghost x" data-del="${esc(x.name)}" title="Delete">×</button></div>`).join(''):'<div class="hint">none yet</div>'}`);
+ $('nName').value=D.state.preset_name||'';$('nName').focus();$('nName').select();
+ const save=async()=>{const n=$('nName').value.trim();if(!n)return;if(S.some(x=>x.name==n)&&!await ask('Replace session “'+n+'”?','A session with this name exists; it will be replaced by the current settings and measurements.','Replace'))return;
+  const r=await tool('save_snapshot',{name:n});if(r&&!r.error){closePop();toastOk('Saved session “'+n+'”')}};
+ $('nGo').onclick=save;$('nName').onkeydown=e=>{if(e.key=='Enter'){e.preventDefault();save()}};
+ p.querySelectorAll('[data-parts]').forEach(b=>b.onclick=async ev=>{ev.stopPropagation();const n=b.dataset.parts;closePop();const parts=await askParts(n);if(!parts)return;
+  undoS.push(clone(D.state));const r=await tool('load_snapshot_parts',{name:n,parts});if(r&&!r.error)toastOk('Loaded '+parts.join(', ')+' from “'+n+'”')});
+ p.querySelectorAll('[data-snap]').forEach(e=>e.onclick=async ev=>{if(ev.target.dataset.del||ev.target.dataset.parts)return;const n=e.dataset.snap;if(!await ask('Load session “'+n+'”?','Its settings are sent to the unit and its measurements come back. Undo still works for the settings.','Load'))return;
+  undoS.push(clone(D.state));const r=await tool('load_snapshot',{name:n});if(r&&!r.error){closePop();toastOk('Loaded session “'+n+'”')}});
+ p.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{const n=b.dataset.del;if(!await ask('Delete session “'+n+'”?','The file is removed from the controller computer.','Delete',{danger:true}))return;
+  const r=await tool('delete_snapshot',{name:n});if(r&&!r.error){toast('Deleted “'+n+'”');closePop()}})};
+$('warnPill').onclick=()=>{if(popKind=='warn'){closePop();return}const W=warnings();
+ const p=openPop('warn',$('warnPill'),`<h3>Warnings</h3>${W.length?W.map((w,i)=>`<div class="wi" data-w="${i}"><span class="dot" style="background:${WCOL[w.l]};margin-top:5px"></span><span>${esc(w.t)}</span></div>`).join(''):'<div class="hint">Nothing to worry about.</div>'}`,true);
+ p.querySelectorAll('[data-w]').forEach(e=>e.onclick=()=>{const w=W[+e.dataset.w];closePop();if(w.ch!=null)selectCh(w.ch)})};
+$('webPill').onclick=()=>{if(popKind=='web'){closePop();return}const b=location.origin;
+ const p=openPop('web',$('webPill'),`<h3>Web &amp; API</h3><div class="kv" style="grid-template-columns:auto 1fr"><span>This page</span><span><code>${b}/</code></span><span>From the network</span><span id="lanAddr">…</span><span>MCP (AI agents)</span><span><code>${b}/mcp</code></span><span>REST</span><span><code>${b}/api/tools</code></span></div><div class="hint" id="lanHint" style="margin-top:6px"></div>
+ <div class="hint">Suggested flow with REW (its API switched on): <code>rew_status</code> → <code>save_snapshot</code> → <code>rew_measure</code> → <code>rew_auto_eq</code> → <code>rew_measure</code> again to check. Without the API: REW's <i>Export filter settings as text</i> → <code>apply_rew_filters</code>. Agents can read <code>get_levels</code> to check nothing clips.</div>
+ <div class="cap sec">Tools</div><div id="toolList" class="hint" style="max-height:220px;overflow:auto">loading…</div>`,true);
+ api('/api/net').then(n=>{$('lanAddr').innerHTML=n.network&&n.lan_ip?`<code>${location.protocol}//${esc(n.lan_ip)}:${location.port||n.port}/</code>`:'<span style="color:var(--t3)">off</span>';
+  $('lanHint').textContent=n.network?(n.lan_ip?'Other devices on the network can open this address'+(n.token?' (they are asked for the token once)':'')+'. If they cannot reach it, allow the program through the Windows firewall in the desktop window: Settings → Windows firewall.':'No network address found on the controller.'):'Only the controller computer can connect now. To open it from a phone or tablet, switch Access to “Whole network” in the desktop window\'s Settings.'}).catch(()=>{});
+ api('/api/tools').then(t=>{$('toolList').innerHTML=t.map(x=>`<div style="margin:4px 0"><code>${esc(x.name)}</code> ${esc(x.description)}</div>`).join('')})};
+// ---------- REW: automatic (through REW's API) and manual (paste) ----------
+let RC=null,rcRev=-1,showRew=true,REWJ=null,rewTab=0,rewWork=null,rewT0=0;
+async function pollRew(){try{const r=await api('/api/rew');REWJ=r;if(r.curves_rev!=rcRev){rcRev=r.curves_rev;RC=(await api('/api/rew/curves')).curves;drawEditor()}}catch(e){}
+ setTimeout(pollRew,REWJ&&REWJ.job&&REWJ.job.busy?600:2500)}
+function passband(o){const lo=o.lowcut.slope>0?Math.max(20,Math.round(o.lowcut.freq_hz)):20,hi=o.highcut.slope>0?Math.min(20000,Math.round(o.highcut.freq_hz)):20000;return[lo,Math.max(hi,lo+10)]}
+function eqDbAt(peq,f){let m=1;for(const b of peq)for(const q of bandBq(b)){const[a,c]=cresp(q,f);m*=Math.hypot(a,c)}return 20*Math.log10(Math.max(m,1e-9))}
+function drawRew(g,o,k){const c=RC&&RC[k];if(!showRew||!c)return;
+ const pl=(v,col,w)=>{g.strokeStyle=col;g.lineWidth=w;g.beginPath();let st=0;c.freqs.forEach((f,i)=>{if(f<20||f>20000)return;const x=GM.x(f),y=clamp(GM.y(v[i]),GM.T,GM.B);st++?g.lineTo(x,y):g.moveTo(x,y)});g.stroke()};
+ pl(c.db,'#848b95',1.3);
+ const pred=c.freqs.map((f,i)=>c.db[i]+eqDbAt(o.peq,f)-eqDbAt(c.eq_then,f)+o.gain_db-c.gain_then);pl(pred,'#f4f6f8',1.6);
+ g.font='11px "Segoe UI",system-ui';const t='REW: '+c.title,tw=g.measureText(t).width,x0=GM.L+6,y0=GM.T+22,w=tw+120;
+ g.fillStyle='#1a1d22ee';g.strokeStyle='#333841';g.lineWidth=1;g.beginPath();g.roundRect(x0,y0,w,20,5);g.fill();g.stroke();
+ g.textAlign='left';g.fillStyle='#a3a9b2';g.fillText(t,x0+8,y0+14);let x=x0+tw+18;
+ g.strokeStyle='#848b95';g.lineWidth=1.5;g.beginPath();g.moveTo(x,y0+10);g.lineTo(x+12,y0+10);g.stroke();g.fillStyle='#6c737d';g.font='10.5px "Segoe UI",system-ui';g.fillText('meas.',x+15,y0+14);x+=50;
+ g.strokeStyle='#f4f6f8';g.lineWidth=2;g.beginPath();g.moveTo(x,y0+10);g.lineTo(x+12,y0+10);g.stroke();g.fillText('pred.',x+15,y0+14)}
+function rewSum(r){const m=r&&r.summary,a=m&&m.measured_deviation,b=m&&m.predicted_deviation;
+ return a&&b?`largest deviation ${a.max_db.toFixed(1)} dB → ${b.max_db.toFixed(1)} dB predicted`:a?`largest deviation from flat ${a.max_db.toFixed(1)} dB`:''}
+function rewMsg(t,bad){const e=$('rwRes');if(e){e.textContent=t;e.style.color=bad?'var(--bad)':'var(--ok)'}}
+async function rewCheck(){const d=$('rwDot'),s=$('rwStat');if(!s)return;s.textContent='checking REW…';d.style.background='#6c737d';
+ await api('/api/tool/rew_set_address',{address:$('rwAddr').value});
+ const r=await api('/api/tool/rew_status',{});if(!$('rwStat'))return;
+ if(r.error){d.style.background='var(--bad)';s.textContent='REW not reachable';$('rwErr').textContent=r.error+' Or use the Manual tab: it works without the API.';return}
+ $('rwErr').textContent='';d.style.background='var(--ok)';const v=(r.version||'').split(' API')[0];s.textContent=`REW ${v} · ${r.measurements.length} measurement(s)${r.audio&&r.audio.ready===false?' · audio not ready':''}`;
+ const sel=$('rwPick'),cur=sel.value;sel.innerHTML='<option value="">Newest</option>'+r.measurements.slice().reverse().map(m=>`<option value="${esc(m.uuid)}">${esc(m.title||m.uuid)}</option>`).join('');if([...sel.options].some(o=>o.value==cur))sel.value=cur}
+async function rewRun(name,args,label,changesEq){if(rewWork){toast('REW is busy');return}rewWork=label;rewT0=Date.now();
+ if(changesEq)undoS.push(clone(D.state));
+ const tick=()=>{if(!rewWork)return;const e=$('rwRes');if(e){e.style.color='var(--t2)';e.textContent=`${rewWork}… ${Math.round((Date.now()-rewT0)/1000)} s`}setTimeout(tick,500)};tick();
+ document.querySelectorAll('[data-rw]').forEach(b=>b.disabled=true);if(name=='rew_measure')$('rwStop').style.display='';
+ let r;try{r=await api('/api/tool/'+name,args)}catch(e){r={error:String(e)}}
+ rewWork=null;document.querySelectorAll('[data-rw]').forEach(b=>b.disabled=false);if($('rwStop'))$('rwStop').style.display='none';
+ if(r.error){if(changesEq)undoS.pop();rewMsg(r.error,true);toast('REW: something went wrong')}
+ else if(name=='rew_measure'){rewMsg(`Measured “${r.measurement.title}”. ${rewSum(r)}. It is drawn on the EQ graph.`);toast('REW measurement done');rewCheck()}
+ else if(name=='rew_show_measurement')rewMsg('On the graph. '+rewSum(r)+'.')
+ else{const n=r.filters?r.filters.length:r.filters_used;const s=rewSum(r);rewMsg(`${n} filter(s) applied to Out ${r.output}${s?' · '+s:''}. Undo or the session “${r.snapshot_before}” (under Save) brings the old EQ back.`);toast('REW EQ applied to Out '+r.output)}
+ rcRev=-1;poll(true)}
+function openRew(k){const o=D.state.outputs[k],pb=passband(o),dn=o.name?`Out ${k+1} ${o.name}`:`Out ${k+1}`,ch='Out '+(k+1),lab='style="width:92px;color:var(--t2)"';
+ const p=openPop('rew',$('insp'),`<h3>REW — measure and correct Out ${k+1}</h3>
+ <div class="seg" id="rwTab" style="display:flex"><button data-v="0" style="flex:1">Automatic (REW API)</button><button data-v="1" style="flex:1">Manual (paste filters)</button></div>
+ <div id="rwA">
+  <div class="row" style="margin-top:12px"><span class="dot" id="rwDot" style="background:#6c737d"></span><span id="rwStat" style="flex:1;color:var(--t2)">checking REW…</span><input id="rwAddr" style="width:120px" value="${esc(REWJ?REWJ.address:'127.0.0.1:4735')}" title="REW's API address (REW: Preferences → API)"><button id="rwChk">Check</button></div>
+  <div class="hint" id="rwErr" style="margin-top:4px"></div>
+  <div class="cap sec">1 · Measure this output with REW</div>
+  <div class="row"><label ${lab}>Name</label><input id="rwName" placeholder="${esc(dn)}" style="flex:1"></div>
+  <div class="row" style="margin-top:6px"><label title="Mutes the other outputs during the sweep, then restores them"><input type="checkbox" id="rwSolo" checked> Only this output plays</label><label title="Bypasses this output's EQ during the sweep (needed before letting REW calculate a new EQ)"><input type="checkbox" id="rwEqOff" checked> EQ off while measuring</label></div>
+  <div class="row" style="margin-top:8px"><button class="primary" id="rwMeas" data-rw>Measure Out ${k+1}</button><button id="rwStop" style="display:none">Stop sweep</button></div>
+  <div class="hint" style="margin-top:6px">Uses REW's sweep, soundcard, mic calibration and level settings. Start with the amplifier turned down.</div>
+  <div class="cap sec">2 · Let REW calculate the EQ (flat target, 7 bands, ±12 dB)</div>
+  <div class="row"><label ${lab}>Measurement</label><select id="rwPick" style="flex:1"><option value="">Newest</option></select></div>
+  <div class="row" style="margin-top:6px"><label ${lab}>Range</label><input id="rwLo" type="text" inputmode="decimal" value="${pb[0]}" style="width:76px"> – <input id="rwHi" type="text" inputmode="decimal" value="${pb[1]}" style="width:76px"> Hz</div>
+  <div class="row" style="margin-top:6px"><label ${lab}>Limits</label>boost ≤ <input id="rwB" type="text" inputmode="decimal" value="6" min="0" max="12" style="width:52px"> dB &nbsp; Q ≤ <input id="rwQ" type="text" inputmode="decimal" value="10" min="1" max="30" step="0.5" style="width:52px"></div>
+  <div class="hint" style="margin-top:6px">The range starts as the crossover passband. Keep boosts small: room dips rarely fill up.</div>
+  <div class="row" style="margin-top:8px"><button class="primary" id="rwAuto" data-rw>Calculate in REW and apply</button><button id="rwUse" data-rw title="Take the filters you set or matched yourself in REW's EQ window">Use REW's own filters</button><button id="rwShow" data-rw>Show on graph</button></div>
+  <div class="cap sec">3 · Check</div><div id="rwRes" class="hint" style="margin-top:0">Measure again with “EQ off” unticked to check the result.</div>
+  <div class="row" style="margin-top:8px"><label><input type="checkbox" id="rwOv" ${showRew?'checked':''}> Show measurement on the EQ graph</label><button id="rwRm">Remove</button></div>
+ </div>
+ <div id="rwM" style="display:none">
+  <ol class="hint" style="padding-left:18px;line-height:1.5">
+   <li>In REW, measure this output alone (mute the others, set its EQ flat or bypassed).</li>
+   <li>Open REW's EQ window: Equaliser “Generic”, Configurable PEQ with 7 filters, gain −12…+12 dB.</li>
+   <li>Target: shape “None” (flat), “Calculate target level”, set the match range, “Match target”.</li>
+   <li>Use “Export filter settings as text” and paste it below.</li></ol>
+  <div class="hint" style="margin-top:4px">Full step-by-step guide with mic setup and safety tips: MEASURING.md next to the program.</div>
+  <textarea id="rewT" rows="9" style="width:100%;margin-top:8px;font:11px ui-monospace,Consolas,monospace" placeholder="Filter  1: ON  PK  Fc  63.5 Hz  Gain -4.2 dB  Q 4.30"></textarea>
+  <div class="row" style="margin-top:8px;justify-content:flex-end"><button id="rewC">Cancel</button><button class="primary" id="rewGo">Apply to Out ${k+1}</button></div>
+ </div>`,true);
+ p.style.top='96px';p.style.width='470px';
+ const tab=t=>{rewTab=t;p.querySelectorAll('#rwTab button').forEach(b=>b.classList.toggle('on',+b.dataset.v==t));$('rwA').style.display=t?'none':'';$('rwM').style.display=t?'':'none'};tab(rewTab);
+ p.querySelectorAll('#rwTab button').forEach(b=>b.onclick=()=>tab(+b.dataset.v));
+ const pick=()=>$('rwPick').value||undefined;
+ $('rwChk').onclick=rewCheck;
+ $('rwMeas').onclick=()=>rewRun('rew_measure',{channel:ch,name:$('rwName').value.trim()||dn,solo:$('rwSolo').checked,eq_off:$('rwEqOff').checked},'REW is measuring');
+ $('rwStop').onclick=()=>api('/api/tool/rew_cancel',{});
+ $('rwAuto').onclick=()=>rewRun('rew_auto_eq',{channel:ch,measurement:pick(),start_hz:(num($('rwLo').value)??0),end_hz:Math.max((num($('rwHi').value)??0),(num($('rwLo').value)??0)+10),max_boost_db:(num($('rwB').value)??0),max_q:(num($('rwQ').value)??0)},'REW is calculating',true);
+ $('rwUse').onclick=()=>rewRun('rew_apply_filters',{channel:ch,measurement:pick()},'Reading REW\'s filters',true);
+ $('rwShow').onclick=()=>rewRun('rew_show_measurement',{channel:ch,measurement:pick()},'Reading the measurement');
+ $('rwOv').onchange=e=>{showRew=e.target.checked;drawEditor()};
+ $('rwRm').onclick=async()=>{await api('/api/tool/rew_clear_curve',{channel:ch});rcRev=-1;RC&&(RC[k]=null);drawEditor()};
+ $('rewC').onclick=closePop;$('rewGo').onclick=async()=>{undoS.push(clone(D.state));const r=await tool('apply_rew_filters',{channel:ch,text:$('rewT').value});if(!r.error){closePop();toast('REW filters applied')}};
+ rewCheck()}
+document.querySelectorAll('#abSeg button').forEach(b=>b.onclick=()=>switchAB(+b.dataset.ab));
+$('undoBtn').onclick=undo;$('redoBtn').onclick=redo;
+function toast(t,ok){const e=document.createElement('div');e.className='toast'+(ok?' ok':'');e.textContent=t;$('toasts').appendChild(e);setTimeout(()=>e.remove(),3300)}
+const toastOk=t=>toast(t,true);
+// small dialog: Enter = OK, Esc = cancel. With `input` it asks for a text and resolves to it (or null).
+function ask(title,text,okLabel,opt){opt=opt||{};return new Promise(res=>{closeMenu();const m=document.createElement('div');m.id='modal';
+ m.innerHTML=`<div class="mbox"><h3>${esc(title)}</h3>${text?`<p>${esc(text)}</p>`:''}${opt.input!=null?`<input id="mIn" ${opt.pw?'type="password" autocomplete="current-password"':''} maxlength="${opt.max||32}" value="${esc(opt.input)}">`:''}<div class="mfoot"><span class="hint">Enter = ${esc(okLabel)} · Esc = cancel</span><button id="mNo">Cancel</button><button id="mOk" class="${opt.danger?'danger':'primary'}">${esc(okLabel)}</button></div></div>`;
+ document.body.appendChild(m);const inp=m.querySelector('#mIn');const done=v=>{m.remove();removeEventListener('keydown',key,true);res(v)};
+ const ok=()=>done(inp?inp.value:true),no=()=>done(inp?null:false);
+ const key=e=>{if(e.key=='Enter'){e.preventDefault();e.stopPropagation();ok()}else if(e.key=='Escape'){e.preventDefault();e.stopPropagation();no()}};
+ addEventListener('keydown',key,true);m.querySelector('#mOk').onclick=ok;m.querySelector('#mNo').onclick=no;m.onpointerdown=e=>{if(e.target==m)no()};
+ if(inp){inp.focus();inp.select()}else m.querySelector('#mOk').focus()})}
+const PARTS=[['eq','EQ'],['crossover','Crossover'],['dynamics','Compressor / limiter'],['gate','Gates'],['delay','Delays'],['levels','Levels'],['polarity','Polarity'],['routing','Routing'],['names','Names']];
+// which sections of a session to load (null = cancelled)
+function askParts(name){return new Promise(res=>{closeMenu();const m=document.createElement('div');m.id='modal';
+ m.innerHTML=`<div class="mbox"><h3>Load parts of “${esc(name)}”</h3><p>Only the ticked sections are taken from the session, for every channel. Everything else stays as it is now.</p>
+  <div class="pgrid">${PARTS.map(([k,l])=>`<label><input type="checkbox" data-p="${k}">${l}</label>`).join('')}</div>
+  <div class="mfoot"><span class="hint">Esc = cancel</span><button id="mNo">Cancel</button><button id="mOk" class="primary">Load</button></div></div>`;
+ document.body.appendChild(m);const done=v=>{m.remove();removeEventListener('keydown',key,true);res(v)};
+ const ok=()=>{const v=[...m.querySelectorAll('[data-p]:checked')].map(c=>c.dataset.p);if(!v.length){toast('Tick at least one part');return}done(v)};
+ const key=e=>{if(e.key=='Escape'){e.preventDefault();e.stopPropagation();done(null)}else if(e.key=='Enter'){e.preventDefault();e.stopPropagation();ok()}};
+ addEventListener('keydown',key,true);m.querySelector('#mOk').onclick=ok;m.querySelector('#mNo').onclick=()=>done(null);m.onpointerdown=e=>{if(e.target==m)done(null)}})}
+// ---------- library: part presets for the open page ----------
+const LIBK={eq:'EQ',crossover:'Crossover',dynamics:'Compressor / limiter',gate:'Gate',delay:'Delays (all outputs)',output:'Whole output'};
+let libKind=null,libAlso=new Set();
+function libKinds(){if(sel.t=='out')return page=='freq'?['eq','crossover','output']:page=='dyn'?['dynamics']:page=='delay'?['delay']:page=='channel'?['output','eq','crossover','dynamics']:[];if(sel.t=='in')return['gate'];return[]}
+const selCh=()=>sel.t=='out'?4+sel.i:sel.t=='in'?sel.i:null;
+async function openLib(){if(popKind=='lib'){closePop();return}const ks=libKinds();if(!ks.length)return;if(!ks.includes(libKind)){libKind=ks[0];libAlso=new Set()}
+ const ch=selCh(),items=await api('/api/tool/library_list',{kind:libKind});if(!Array.isArray(items)){toast(items.error||'library not available');return}
+ const tgt=chTag(ch),what=libKind=='delay'?'Sets the delays of all four outputs.':libKind=='output'?`Everything ${tgt} does to the sound (EQ, crossover, dynamics, delay, level, polarity); its name and routing stay.`:`Only the ${LIBK[libKind].toLowerCase()} of ${tgt} changes.`;
+ const grp=(ch<4?[0,1,2,3]:[4,5,6,7]).filter(c=>c!=ch);
+ const p=openPop('lib',$('libBtn'),`<h3>Library</h3>${ks.length>1?`<div class="seg" style="margin:-2px 0 8px">${ks.map(k=>`<button data-lk="${k}" class="${k==libKind?'on':''}">${k=='dynamics'?'Dynamics':LIBK[k]}</button>`).join('')}</div>`:''}
+  <div class="hint" style="margin-bottom:8px">${esc(what)}</div>
+  <div style="max-height:260px;overflow:auto">${items.map((it,i)=>`<div class="libi"><span>${esc(it.name)} ${it.builtin?'<small>built-in</small>':''}</span><button data-la="${i}">Apply</button>${it.builtin?'':`<button class="ghost x" data-ld="${i}" title="Delete">×</button>`}</div>`).join('')}</div>
+  ${libKind!='delay'?`<div class="chips"><span class="hint" style="margin:0">Also apply to</span>${grp.map(c=>`<button data-lc="${c}" class="${libAlso.has(c)?'on':''}">${chTag(c)}</button>`).join('')}</div>`:''}
+  <div class="cap sec">${libKind=='delay'?'Save the current delays as':`Save ${esc(tgt)}'s ${LIBK[libKind].toLowerCase()} as`}</div>
+  <div class="row"><input id="libName" placeholder="name, e.g. Club PA limiter" style="flex:1"><button class="primary" id="libSave">Save</button></div>`,true);
+ p.querySelectorAll('[data-lk]').forEach(b=>b.onclick=()=>{libKind=b.dataset.lk;closePop();openLib()});
+ p.querySelectorAll('[data-lc]').forEach(b=>b.onclick=()=>{const c=+b.dataset.lc;libAlso.has(c)?libAlso.delete(c):libAlso.add(c);b.classList.toggle('on')});
+ p.querySelectorAll('[data-la]').forEach(b=>b.onclick=async()=>{const it=items[+b.dataset.la],chans=[ch,...[...libAlso].filter(c=>grp.includes(c))];undoS.push(clone(D.state));
+  const r=await tool('library_apply',{kind:libKind,name:it.name,channels:chans});if(r&&!r.error)toastOk('“'+it.name+'” applied to '+(libKind=='delay'?'all outputs':chans.map(chTag).join(', ')))});
+ p.querySelectorAll('[data-ld]').forEach(b=>b.onclick=async()=>{const it=items[+b.dataset.ld];closePop();if(!await ask('Delete preset “'+it.name+'”?','It is removed from the library on the controller computer.','Delete',{danger:true}))return;
+  const r=await tool('library_delete',{kind:libKind,name:it.name});if(r&&!r.error){toast('Deleted “'+it.name+'”');openLib()}});
+ const save=async()=>{const n=$('libName').value.trim();if(!n)return;if(items.some(x=>!x.builtin&&x.name.toLowerCase()==n.toLowerCase())&&!await ask('Replace “'+n+'”?','A preset with this name exists in the library; it will be replaced.','Replace'))return;
+  const r=await tool('library_save',{kind:libKind,name:n,channel:ch});if(r&&!r.error){toastOk('Saved “'+n+'” to the library');closePop();openLib()}};
+ $('libSave').onclick=save;$('libName').onkeydown=e=>{if(e.key=='Enter'){e.preventDefault();save()}}}
+addEventListener('keydown',e=>{const typing=e.target.matches('input,textarea,select');
+ if(e.key=='Escape'){if(keyFader!=null&&!popKind){keyFader=null;document.querySelectorAll('.fader.keyed').forEach(f=>f.classList.remove('keyed'))}closePop();closeMenu();if(CW.open&&!CW.busy)calClose();return}if(typing||$('modal'))return;
+ if(!e.ctrlKey&&!e.metaKey&&faderKey(e))return;
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()=='z'){e.preventDefault();e.shiftKey?redo():undo()}
+ else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()=='y'){e.preventDefault();redo()}
+ else if((e.key=='Delete'||e.key=='Backspace')&&page=='freq'&&focus.k=='band'){edit('flat',s=>{s.outputs[sel.i].peq[focus.i].gain_db=0})}});
+
+// ---------- polling the controller ----------
+async function poll(force){try{const r=await api('/api/rev');
+ if(r&&r.error&&r.revision==null){$('connPill').innerHTML='<span class="dot" style="background:var(--warn)"></span><b>Token needed</b> <button id="tokBtn" class="mini">Enter token</button>';
+  $('tokBtn').onclick=e=>{e.stopPropagation();loginNo=0;login()};return}
+ if(force||r.revision!=rev||!D){const busy=dragging||pushing||Date.now()-editT<600;const d=await api('/api/all');
+  if(busy&&D){D.status=d.status;D.presets=d.presets;D.snapshots=d.snapshots;D.sessions=d.sessions;D.log=d.log;D.links=d.links;renderTop();return}
+  D=d;BASE=clone(d.state);rev=d.status.revision;refresh()}
+ else if(D){const st=await api('/api/status');D.status=st;renderTop()}}
+ catch(e){$('connPill').innerHTML='<span class="dot" style="background:var(--bad)"></span><b>Lost contact with the controller</b>'}}
+// ---------- room calibration wizard (same steps as the desktop window; see wizard.rs) ----------
+const CSTEPS=['Speakers','Prepare','Crossover','Measure','Correct','Balance','Check','Save'];
+let CW={open:false,step:0,layout:'2.1',xo:80,xo2:80,xr:null,fresh:true,pro:false,noise:null,before:{},after:{},eq:{},bal:null,pol:[],slot:1,name:'',saved:null,busy:null,wait:null,msg:null,setups:null,st:null,rew:null,boost:3,sub:0,t0:0};
+const cdev=v=>v==null?'–':'±'+(+v).toFixed(1)+' dB';
+const cOut=o=>'Out '+o;
+const cHz=f=>f>=1000?(f/1000).toFixed(1).replace('.0','')+' kHz':Math.round(f)+' Hz';
+async function ctool(n,a){let r;try{r=await api('/api/tool/'+n,a||{})}catch(e){r={error:String(e)}}return r}
+async function calRefresh(){CW.st=await ctool('calibration_status');if(CW.open)calRender()}
+async function openCal(step){CW.open=true;CW.step=step||0;
+ if(!CW.setups){const r=await ctool('calibration_setups');CW.setups=r.setups||[];if(r.current){CW.layout=r.current;CW.applied=true}}
+ await calRefresh();if(CW.st&&CW.st.set_up){CW.applied=true;CW.layout=CW.st.setup;if(CW.st.crossover_hz>0)CW.xo=Math.round(CW.st.crossover_hz);if(CW.st.crossover_low_hz>0)CW.xo2=Math.round(CW.st.crossover_low_hz)}
+ CW.slot=CW.st?CW.st.suggested_slot:1;
+ if(!CW.rew){CW.rew={checking:true};ctool('rew_status').then(r=>{CW.rew=r;calRender()})}
+ calRender()}
+function calClose(){CW.open=false;const m=$('calM');if(m)m.remove();if(CW.wait)ctool('calibration_stop_waiting');if(CW.noise||CW.held){ctool('calibration_release');CW.noise=null;CW.held=false}}
+async function calRun(label,fn){if(CW.busy){toast('Busy');return}CW.busy=label;CW.msg=null;CW.t0=Date.now();calRender();
+ const tick=()=>{if(!CW.busy)return;const e=$('calBusy');if(e)e.textContent=`${CW.wait||CW.busy} · ${Math.round((Date.now()-CW.t0)/1000)} s`;setTimeout(tick,500)};tick();
+ let r;try{r=await fn()}catch(e){r={error:String(e)}}CW.busy=null;CW.wait=null;
+ if(r&&r.error)CW.msg={err:true,t:r.error};await calRefresh();poll(true);rcRev=-1;return r}
+function calLayout(){return (CW.setups||[]).find(l=>l.setup==CW.layout)||{outputs:[],crossover_hz:0,label:CW.layout}}
+function calPreview(){const l=calLayout(),xo=CW.know?CW.xo:l.crossover_hz,lines=[];
+ for(let o=1;o<=4;o++){const r=l.outputs.find(x=>x.output==o);
+  if(CW.layout=='custom'){lines.push([o,o==1?'Outputs that play now keep their names, routing and crossovers':'',false]);continue}
+  if(!r){lines.push([o,`Out ${o} · not used (muted)`,true]);continue}
+  const lo=l.crossover_low_hz>0?(CW.know?CW.xo2:l.crossover_low_hz):0,f=r.role=='full range'?'full range':r.role=='main'||r.role=='tweeter'?`high-pass ${cHz(xo)} LR 24`:r.role=='kick bass'?`band-pass ${cHz(lo)} – ${cHz(xo)} LR 24`:`low-pass ${cHz(r.role=='sub'&&lo?lo:xo)} LR 24`;
+  lines.push([o,`Out ${o} · ${r.name} · ${r.inputs} · ${f}`,false])}
+ return lines.filter(x=>x[1]).map(([o,t,dim])=>`<div class="row" style="margin:3px 0;color:var(${dim?'--t3':'--t2'})"><span class="dot" style="background:${OC[o-1]}"></span>${esc(t)}</div>`).join('')}
+function calRows(verify){const outs=(CW.st&&CW.st.outputs)||[];let first=true;
+ return outs.map(x=>{const m=x.measurement,o=x.output,done=verify?CW.after[o]!=null:!!m;const prim=!done&&first;if(!done)first=false;
+  const txt=verify?(CW.after[o]!=null?`${cdev(CW.before[o]??(m&&m.measured_deviation&&m.measured_deviation.max_db))} → ${cdev(CW.after[o])} from flat`:'not checked yet'):(m?`“${esc(m.title)}” · ${cdev(m.measured_deviation&&m.measured_deviation.max_db)} from flat`:'not measured');
+  return `<div class="row crow"><span class="dot" style="background:${OC[o-1]}"></span><b>Out ${o} · ${esc(x.name)}</b><span class="sub">${x.role}</span><span style="flex:1"></span><span style="color:var(${done?'--ok':'--t3'})">${txt}</span><button ${prim?'class="primary"':''} data-cm="${o}" ${CW.busy?'disabled':''}>${done?'Again':verify?'Measure with EQ':'Measure'}</button></div>`}).join('')}
+async function calMeasure(o,name,eqOff){const ch=cOut(o);
+ const r=await calRun(eqOff?'REW is measuring':'REW is measuring (EQ on)',async()=>{
+  if(CW.pro)return ctool('rew_measure',{channel:ch,name,solo:true,eq_off:eqOff});
+  await ctool('calibration_listen',{channels:[ch],eq_off:eqOff});CW.held=true;CW.wait=`Now press Measure in REW (name it “${name}”) and Start`;calRender();
+  const t=await ctool('calibration_take',{channel:ch,wait:true});CW.held=false;return t});
+ if(r&&!r.error){const d=r.summary&&r.summary.measured_deviation&&r.summary.measured_deviation.max_db;if(eqOff){CW.before[o]=d;delete CW.eq[o]}else CW.after[o]=d;toast(`Out ${o} ${eqOff?'measured':'checked'}`);calRender()}}
+async function calMeasureOpen(o){const ch=cOut(o),x=CW.st.outputs.find(y=>y.output==o),name=(x?x.name:ch)+' open';
+ const r=await calRun('REW is measuring',async()=>{
+  if(CW.pro)return ctool('calibration_measure_open',{channel:ch,name});
+  const l=await ctool('calibration_listen',{channels:[ch],open_crossover:true});if(l.error)return l;CW.held=true;CW.wait=`Now press Measure in REW (name it “${name}”) and Start`;calRender();
+  const t=await ctool('calibration_take',{channel:ch,wait:true});CW.held=false;return t});
+ if(r&&!r.error){CW.xr=null;toast(`Out ${o} measured with its crossover opened`);calRender()}}
+async function calWaitPol(i,flip){const p=CW.st.polarity_pairs[i];const chs=p.outputs.concat(p.flip).map(cOut);
+ const r=await calRun('Waiting for REW',async()=>{await ctool('calibration_listen',{channels:chs,eq_off:false,flip:flip?p.flip.map(cOut):[]});CW.held=true;
+  CW.wait=`Now press Measure in REW (name it “${p.label}${flip?' flipped':''}”) and Start`;calRender();const w=await ctool('calibration_wait_measurement');await ctool('calibration_release');CW.held=false;return w});
+ if(!r||r.error)return;CW.pol[i]=CW.pol[i]||{};CW.pol[i][flip?'b':'a']=r.uuid;if(!flip)delete CW.pol[i].b;
+ if(CW.pol[i].a&&CW.pol[i].b){const c=await calRun('Comparing',()=>ctool('calibration_polarity',{pair:i,measurement_as_set:CW.pol[i].a,measurement_flipped:CW.pol[i].b}));calPolRes(c,i)}calRender()}
+function calPolRes(c,i0){if(!c||c.error)return;(c.checks||[]).forEach((k,j)=>{const i=i0??j;CW.pol[i]=CW.pol[i]||{};const fl=k.kept=='flipped';
+ CW.pol[i].res=`${fl?'polarity of '+k.outputs_flipped.map(cOut).join(', ')+' inverted':'polarity kept as it was'} · ${k.difference_db.toFixed(1)} dB around the crossover`});toast('Polarity checked');calRender()}
+function calXoSliders(l){const k=l.crossover_low_hz>0,xr=CW.layout=='2way'?[800,5000]:k?[80,300]:[50,200];
+ return `${k?`<div class="row" style="margin-top:6px"><label style="width:92px;color:var(--t3)">Sub ↔ kick</label><input type="range" id="cXo2" min="${Math.log(40)}" max="${Math.log(140)}" step="0.01" value="${Math.log(clamp(CW.xo2,40,140))}" style="width:180px"><b id="cXo2V">${Math.round(clamp(CW.xo2,40,140))} Hz</b></div>`:''}
+ <div class="row" style="margin-top:4px"><label style="width:92px;color:var(--t3)">${k?'Kick ↔ mains':'Crossover'}</label><input type="range" id="cXo" min="${Math.log(xr[0])}" max="${Math.log(xr[1])}" step="0.01" value="${Math.log(clamp(CW.xo,xr[0],xr[1]))}" style="width:180px"><b id="cXoV">${Math.round(clamp(CW.xo,xr[0],xr[1]))} Hz</b><span class="sub">${CW.layout=='2way'?'never below the tweeter maker\'s lowest safe frequency':k?'at least half an octave above sub ↔ kick':'80 Hz suits most speakers; small ones 100–120 Hz'}</span></div>`}
+function calCurves(v,xo,xo2){const cs=(v&&v.curves)||[];if(!cs.length)return '';const W=640,H=170,L=34,T=8,R=W-10,B=H-18;
+ const top=Math.max(...cs.flatMap(c=>c.db)),hi=Math.ceil(top/5)*5+3,lo=hi-40,lg=Math.log,fx=f=>L+(R-L)*(lg(Math.max(f,20))-lg(20))/(lg(20000)-lg(20)),fy=d=>T+(B-T)*Math.min(1,Math.max(0,(hi-d)/(hi-lo)));
+ let g='';for(const f of [20,50,100,200,500,1000,2000,5000,10000,20000]){const x=fx(f).toFixed(1);g+=`<line x1="${x}" x2="${x}" y1="${T}" y2="${B}" stroke="var(--line)"/><text x="${x}" y="${H-5}" text-anchor="middle">${f>=1000?f/1000+'k':f}</text>`}
+ for(let d=hi-3;d>=lo;d-=10){const y=fy(d).toFixed(1);g+=`<line x1="${L}" x2="${R}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${L-4}" y="${+y+3}" text-anchor="end">${d}</text>`}
+ for(const x of [xo,xo2].filter(x=>x>0)){const px=fx(x).toFixed(1);g+=`<line x1="${px}" x2="${px}" y1="${T}" y2="${B}" stroke="var(--acc)" stroke-dasharray="4 4"/><text x="${+px+4}" y="${T+10}" fill="var(--acc)" style="font-weight:600">${cHz(x)}</text>`}
+ cs.forEach((c,i)=>{const col=OC[(c.output-1)%4];g+=`<polyline fill="none" stroke="${col}" stroke-width="1.6" points="${c.freqs.map((f,j)=>fx(f).toFixed(1)+','+fy(c.db[j]).toFixed(1)).join(' ')}"/><text x="${R-4}" y="${T+12+13*i}" text-anchor="end" fill="${col}">${esc(c.name)}</text>`});
+ return `<svg class="ccurve" viewBox="0 0 ${W} ${H}" style="width:100%;margin-top:8px;background:var(--bg1);border-radius:6px;font-size:10px;fill:var(--t3)">${g}</svg>`}
+function calBody(){const s=CW.step,st=CW.st||{},busy=!!CW.busy;
+ if(s==0){const l=calLayout(),k=l.crossover_low_hz>0;
+  return `<div class="cap">What is connected to the outputs?</div><div class="cgrid">${(CW.setups||[]).map(x=>`<div class="ccard ${x.setup==CW.layout?'on':''}" data-lay="${x.setup}" title="${esc(x.about)}"><b>${esc(x.label)}</b><span>${esc(x.about)}</span></div>`).join('')}</div>
+  ${l.crossover_hz>0?`<div class="hint" style="margin-top:10px;color:var(--t2)">Crossover: you don't need to know it yet. Step 3 measures every speaker on its own and suggests it from what they really do in this room. Until then the outputs start at ${k?'sub ↔ kick '+cHz(l.crossover_low_hz)+' and kick ↔ mains '+cHz(l.crossover_hz):cHz(l.crossover_hz)} (safe for most speakers).</div>
+  <label style="display:block;margin-top:6px"><input type="checkbox" id="cKnow" ${CW.know?'checked':''}> I already know my crossover frequency</label>${CW.know?calXoSliders(l):''}`:''}
+  <label style="display:block;margin-top:8px"><input type="checkbox" id="cFresh" ${CW.fresh?'checked':''}> Start fresh: flat EQ, 0 dB level, no delay, normal polarity on the used outputs</label>
+  <div class="cap sec">This will set</div>${calPreview()}
+  <div class="hint" style="margin-top:8px">A session “before calibration” is saved first: load it under Save in the top bar to go back. Linked outputs are unlinked so each one gets its own correction.</div>`}
+ if(s==1){const r=CW.rew||{},ok=r.version&&!r.error;
+  return `<div class="cap">REW</div><div class="row"><span class="dot" style="background:${r.checking?'#6c737d':ok?'var(--ok)':'var(--bad)'}"></span><span style="flex:1;color:var(--t2)">${r.checking?'checking REW…':ok?'REW '+esc(r.version.split(' API')[0])+' found'+(r.audio&&r.audio.ready===false?' · audio not ready':''):'REW not reachable'}</span><button id="cRewChk">Check again</button></div>
+  ${r.error?`<div class="hint" style="margin-top:4px">${esc(r.error)}<br>Start REW and turn on its API: Preferences → API → Start server.</div>`:''}
+  <div class="row" style="margin-top:10px"><span class="sub">Who starts the sweep</span><div class="seg" id="cPro"><button data-v="0" class="${CW.pro?'':'on'}">I press Measure in REW</button><button data-v="1" class="${CW.pro?'on':''}">The app (needs REW Pro)</button></div></div>
+  <div class="cap sec">Before measuring</div><ol class="hint" style="margin-top:0;padding-left:18px;line-height:1.55">
+  <li>Measurement mic on a stand at your main listening spot, ear height, pointing at the ceiling (or as its calibration file says).</li>
+  <li>In REW: load the mic's calibration file, choose the soundcard input (mic) and output (to the DSP), sweep 20 Hz – 20 kHz.</li>
+  <li>Turn the amplifier down before the first sound. Keep the room quiet, doors as you normally have them.</li>
+  <li>What follows: step 3 measures each speaker alone with its crossover opened to choose the crossover; step 4 measures each output again with it set, for the EQ; step 7 measures once more to check. The mic stays where it is the whole time.</li></ol>
+  <div class="cap sec">Set the level with pink noise</div><div class="hint" style="margin-top:0">Play noise on one output and raise the amplifier until REW's SPL meter (or “Check levels”) shows about 75 dB at the mic. Then stop it.</div>
+  <div class="row" style="margin-top:8px;flex-wrap:wrap">${(st.outputs||[]).map(x=>`<button data-noise="${x.output}" style="${CW.noise==x.output?'background:var(--solo);color:#101215;border-color:var(--solo)':''}">${CW.noise==x.output?'■':'▶'} Out ${x.output} ${esc(x.name)}</button>`).join('')}</div>`}
+ if(s==2){const l=calLayout(),rows=(st.outputs||[]).filter(x=>x.role!='full range'),all=rows.length&&rows.every(x=>x.crossover_measurement);let first=true;
+  if(!(l.crossover_hz>0))return `<div class="cap">No crossover in this layout</div><div class="hint" style="margin-top:2px">Every output plays full range, so there is nothing to choose here. Continue to the measurements.</div>`;
+  const xr=CW.xr;
+  const k=l.crossover_low_hz>0,same=cHz(st.crossover_hz||0)==cHz(CW.xo)&&(!k||cHz(st.crossover_low_hz||0)==cHz(CW.xo2));
+  return `<div class="cap">1 · Measure each speaker on its own</div><div class="hint" style="margin-top:2px">Its crossover filter is opened up and its EQ is off, so REW shows how far the speaker really reaches in this room. A protective high-pass stays on (kick bass 30 Hz, mains 45 Hz, tweeter never below 800 Hz) — still, keep the level moderate.${CW.pro?'':' Press Measure open here, then in REW press Measure and Start.'}</div>
+  <div style="margin-top:6px">${rows.map(x=>{const w=x.crossover_measurement,prim=!w&&first;if(!w)first=false;return `<div class="row crow"><span class="dot" style="background:${OC[x.output-1]}"></span><b>Out ${x.output} · ${esc(x.name)}</b><span class="sub">${x.role}</span><span style="flex:1"></span><span style="color:var(${w?'--ok':'--t3'})">${w?'“'+esc(w.title)+'” ✓':'not measured'}</span><button ${prim?'class="primary"':''} data-cw="${x.output}" ${busy||CW.noise?'disabled':''}>${w?'Again':'Measure open'}</button></div>`}).join('')}</div>
+  <div class="row" style="margin-top:8px"><button class="primary" id="cXoSug" ${busy||!all?'disabled':''} title="${all?'':'Measure every speaker open first'}">Show and suggest</button><span class="sub">reads the measurements from REW, draws them and finds where neighbouring speakers overlap</span></div>
+  ${xr?calCurves(xr,CW.xo,k?CW.xo2:0)+(xr.crossovers||[]).map(c=>{const f=(a,kk,w)=>(c[a]||[]).map(r=>`${esc(r.name)} ${w} ${cHz(r[kk])}`);const facts=f('lower','fades_out_above_hz','fades out above').concat(f('upper','fades_in_from_hz','fades in from'));
+   return `<div style="margin-top:8px"><b>${esc(c.between)} → suggested ${cHz(c.suggested_hz)}</b><div class="hint" style="margin-top:1px;color:var(--t2)">${facts.join(' · ')}</div><div class="hint" style="margin-top:1px;${c.overlap_octaves<0?'color:var(--warn)':''}">${esc(c.advice)}</div></div>`}).join(''):''}
+  <div class="cap sec">${xr?'2 · Adjust if you like, then apply':'2 · Or set it by hand'}</div>${calXoSliders(l)}
+  <div class="row" style="margin-top:8px"><button id="cXoUse" ${busy||same?'disabled':''}><b>Apply ${k?cHz(CW.xo2)+' and ':''}${cHz(CW.xo)}</b></button><span style="color:var(${same?'--ok':'--t3'})">set now: ${k?cHz(st.crossover_low_hz||0)+' and ':''}${cHz(st.crossover_hz||0)}${same?' ✓':''}</span></div>`}
+ if(s==3)return `<div class="cap">Measure each output on its own, EQ off</div><div class="hint" style="margin-top:2px">${CW.pro?'Each sweep mutes the other outputs and turns this output\'s EQ off, then puts them back.':'Press Measure here: the other outputs are muted and this output\'s EQ is turned off. Then press Measure in REW and Start. The app notices the new measurement, takes it and puts everything back.'}</div><div style="margin-top:8px">${calRows(false)}</div>`;
+ if(s==4){const outs=st.outputs||[];
+  return `<div class="cap">Let REW calculate the EQ for every output</div><div class="hint" style="margin-top:2px">Flat target at each output's own level, inside its crossover range, with this DSP's 7 bands. Peaks are cut; dips are filled only a little.</div>
+  <div class="row" style="margin-top:8px"><label style="width:92px;color:var(--t3)">Max boost</label><input type="text" inputmode="decimal" id="cBoost" min="0" max="6" step="1" value="${CW.boost}" style="width:60px"> dB</div>
+  <div style="margin-top:6px">${outs.map(x=>`<div class="row crow"><span class="dot" style="background:${OC[x.output-1]}"></span><b>Out ${x.output} · ${esc(x.name)}</b><span style="flex:1"></span><span style="color:var(${CW.eq[x.output]?'--ok':x.measurement?'--t3':'--warn'})">${CW.eq[x.output]||(x.measurement?'measured · EQ not calculated yet':'not measured — go back one step')}</span><button class="ghost" data-paste="${x.output}" title="No REW API? Paste REW's exported filter text">Paste filters…</button></div>`).join('')}</div>
+  <div class="row" style="margin-top:8px"><button class="primary" id="cEq" ${busy||!outs.some(x=>x.measurement)?'disabled':''}>Calculate in REW and apply to all</button></div><div class="hint" style="margin-top:6px">The white curve on each EQ graph shows the predicted result. Undo brings the previous EQ back.</div>`}
+ if(s==5){const pairs=st.polarity_pairs||[],sub=(st.outputs||[]).some(x=>x.role=='sub');
+  return `<div class="cap">Match the levels</div><div class="hint" style="margin-top:2px">From the measurements: louder outputs are turned down to the quietest one, never up.</div>
+  ${sub?`<div class="row" style="margin-top:8px"><label style="width:92px;color:var(--t3)">Sub level</label><input type="text" inputmode="decimal" id="cSub" min="0" max="6" step="0.5" value="${CW.sub}" style="width:60px"> dB above the mains</div>`:''}
+  <div class="row" style="margin-top:8px"><button id="cBal" ${busy?'disabled':''}><b>Match levels</b></button><span style="color:var(${CW.bal&&CW.bal.err?'--bad':'--ok'})">${CW.bal?esc(CW.bal.t):''}</span></div>
+  ${pairs.length?`<div class="cap sec">Polarity at the crossover</div><div class="hint" style="margin-top:2px">${CW.pro?'REW measures each pair playing together twice, as set and with the second part flipped; the louder result around the crossover is kept.':'Measure each pair playing together twice: press a button below, then Measure in REW. The louder result around the crossover is kept.'}</div>
+  ${CW.pro?`<div class="row" style="margin-top:8px"><button id="cPolAll" ${busy?'disabled':''}>Check polarity (two sweeps per pair)</button></div>`:''}
+  ${pairs.map((p,i)=>{const q=CW.pol[i]||{};return `<div class="row crow"><b>${esc(p.label)}</b><span class="sub">at ${cHz(p.crossover_hz||0)}</span><span style="flex:1;color:var(--ok)">${esc(q.res||'')}</span>${CW.pro?'':`<button data-pa="${i}" ${busy?'disabled':''}>1 · As set${q.a?' ✓':''}</button><button data-pb="${i}" ${busy||!q.a?'disabled':''}>2 · Flipped${q.b?' ✓':''}</button>`}</div>`}).join('')}`:''}`}
+ if(s==6)return `<div class="cap">Measure again with the new EQ</div><div class="hint" style="margin-top:2px">Shows how far each output is from flat now. Small dips that stay are normal: the EQ does not boost them much on purpose.</div><div style="margin-top:8px">${calRows(true)}</div>`;
+ const pr=D.presets||[],sl=pr.find(x=>x.slot==CW.slot);if(!CW.name)CW.name='Room '+CW.layout;
+ return `<div class="cap">Save as a preset</div><div class="row" style="margin-top:6px"><label style="width:92px;color:var(--t3)">Name</label><input id="cName" maxlength="14" value="${esc(CW.name)}" style="width:210px"></div>
+ <div class="row" style="margin-top:6px"><label style="width:92px;color:var(--t3)">Slot</label><select id="cSlot" style="width:210px">${pr.map(x=>`<option value="${x.slot}" ${x.slot==CW.slot?'selected':''}>P${String(x.slot).padStart(2,'0')}  ${esc(x.name||'(empty)')}</option>`).join('')}</select>${sl&&sl.used?'<span style="color:var(--warn)">will be replaced</span>':''}</div>
+ ${st.connected?'':'<div class="hint" style="color:var(--warn)">The unit is not connected: the result is kept as a session on the controller; store it in a preset later.</div>'}
+ <div class="row" style="margin-top:10px"><button class="primary" id="cSave" ${busy?'disabled':''}>${st.connected?'Save preset':'Save session'}</button></div>
+ ${CW.saved?`<div style="margin-top:8px;color:var(${CW.saved.err?'--bad':'--ok'})">${esc(CW.saved.t)}</div>`:''}
+ <div class="cap sec">Summary</div>${(st.outputs||[]).map(x=>{const o=D.state.outputs[x.output-1],n=o.peq.filter(b=>Math.abs(b.gain_db)>.05).length;return `<div class="hint" style="margin-top:2px;color:var(--t2)">Out ${x.output} ${esc(x.name)} · level ${o.gain_db>0?'+':''}${o.gain_db.toFixed(1)} dB${o.phase_invert?' · polarity inverted':''} · ${n} EQ band${n==1?'':'s'} in use${CW.before[x.output]!=null&&CW.after[x.output]!=null?' · '+cdev(CW.before[x.output])+' → '+cdev(CW.after[x.output]):''}</div>`}).join('')}`}
+function calRender(){if(!CW.open)return;let m=$('calM');if(!m){m=document.createElement('div');m.id='calM';m.innerHTML='<div class="cbox"></div>';document.body.appendChild(m)}
+ const b=m.firstChild,s=CW.step,busy=!!CW.busy,reach=i=>i==0||CW.applied;
+ const hold=CW.noise?`Pink noise on Out ${CW.noise} — the other outputs are muted`:CW.held?'Only the output(s) being measured play until the measurement is taken':'';
+ b.innerHTML=`<div class="row" style="justify-content:center;position:relative"><h3 style="margin:0">Calibrate room</h3><button class="ghost" id="cX" style="position:absolute;right:0">✕</button></div>
+ <div class="csteps">${CSTEPS.map((n,i)=>`<div class="cst ${i==s?'on':i<s?'done':''} ${reach(i)?'':'off'}" data-step="${i}"><i>${i+1}</i>${n}</div>`).join('')}</div>
+ ${hold?`<div class="chold"><span class="dot" style="background:var(--solo)"></span>${hold}<span style="flex:1"></span><button id="cRel">${CW.noise?'Stop noise':'Put back'}</button></div>`:''}
+ <div class="cbody">${calBody()}</div>
+ <div class="cstat">${busy?`<span class="spin"></span><span id="calBusy">${esc(CW.wait||CW.busy)}</span><span style="flex:1"></span>${CW.wait?'<button id="cCan">Cancel</button>':/measur/.test(CW.busy)?'<button id="cStop">Stop sweep</button>':''}`:CW.msg?`<span style="color:var(${CW.msg.err?'--bad':'--ok'})">${esc(CW.msg.t)}</span>`:''}</div>
+ <div class="row cfoot">${s>0?`<button id="cBack" ${busy?'disabled':''}>Back</button>`:''}<span style="flex:1"></span><span class="sub">${['','','Measure, apply the crossover, then continue','Measure every output, then continue','Calculate the EQ, then continue','','Optional: skip if you are happy',''][s]}</span><button class="primary" id="cNext" ${busy?'disabled':''}>${['Set up outputs and continue','Next','Next','Next','Next','Next','Continue to save','Close'][s]}</button></div>`;
+ const on=(id,f)=>{const e=$(id);if(e)e.onclick=f};
+ on('cX',calClose);on('cRel',async()=>{await ctool('calibration_stop_waiting');await ctool('calibration_release');CW.noise=null;CW.held=false;poll(true);calRender()});
+ on('cCan',()=>ctool('calibration_stop_waiting'));on('cStop',()=>ctool('rew_cancel'));
+ b.querySelectorAll('.cst').forEach(e=>e.onclick=()=>{const i=+e.dataset.step;if(!busy&&reach(i)){CW.step=i;CW.msg=null;calRender()}});
+ on('cBack',()=>{CW.step--;CW.msg=null;calRender()});
+ on('cNext',async()=>{if(s==7){calClose();return}
+  if(s==0){const r=await calRun('Setting up the outputs',()=>ctool('calibration_setup',Object.assign({setup:CW.layout,fresh:CW.fresh},CW.know?{crossover_hz:CW.xo,crossover_low_hz:CW.xo2}:{})));
+   if(r&&!r.error){undoS.push(clone(D.state));CW.applied=true;CW.before={};CW.after={};CW.eq={};CW.bal=null;CW.pol=[];CW.saved=null;CW.xr=null;if(r.crossover_hz>0)CW.xo=Math.round(r.crossover_hz);if(r.crossover_low_hz>0)CW.xo2=Math.round(r.crossover_low_hz);CW.step=1;toast('Outputs set up (snapshot “before calibration” saved)');calRender()}return}
+  if(CW.noise){await ctool('calibration_release');CW.noise=null}CW.step++;CW.msg=null;calRender()});
+ b.querySelectorAll('[data-lay]').forEach(e=>e.onclick=()=>{CW.layout=e.dataset.lay;const l=calLayout();if(l.crossover_hz>0)CW.xo=l.crossover_hz;if(l.crossover_low_hz>0)CW.xo2=l.crossover_low_hz;calRender()});
+ const xo=$('cXo');if(xo)xo.oninput=()=>{CW.xo=Math.round(Math.exp(+xo.value));$('cXoV').textContent=CW.xo+' Hz';b.querySelector('.cbody').querySelectorAll('.row').length};
+ if(xo)xo.onchange=()=>{if(CW.xo2>CW.xo/1.41)CW.xo2=Math.max(40,Math.round(CW.xo/1.41));calRender()};
+ const x2=$('cXo2');if(x2){x2.oninput=()=>{CW.xo2=Math.round(Math.exp(+x2.value));$('cXo2V').textContent=CW.xo2+' Hz'};x2.onchange=()=>{if(CW.xo2>CW.xo/1.41)CW.xo2=Math.max(40,Math.round(CW.xo/1.41));calRender()}}
+ const fr=$('cFresh');if(fr)fr.onchange=()=>CW.fresh=fr.checked;const kn=$('cKnow');if(kn)kn.onchange=()=>{CW.know=kn.checked;calRender()};
+ on('cRewChk',async()=>{CW.rew={checking:true};calRender();CW.rew=await ctool('rew_status');calRender()});
+ b.querySelectorAll('#cPro button').forEach(e=>e.onclick=()=>{CW.pro=e.dataset.v=='1';calRender()});
+ b.querySelectorAll('[data-noise]').forEach(e=>e.onclick=async()=>{const o=+e.dataset.noise;if(CW.noise==o){await ctool('calibration_noise');CW.noise=null}else{await ctool('calibration_noise',{channel:cOut(o)});CW.noise=o}poll(true);calRender()});
+ b.querySelectorAll('[data-cm]').forEach(e=>e.onclick=()=>{const o=+e.dataset.cm,x=CW.st.outputs.find(y=>y.output==o);calMeasure(o,s==6?x.name+' check':x.name,s!=6)});
+ b.querySelectorAll('[data-cw]').forEach(e=>e.onclick=()=>calMeasureOpen(+e.dataset.cw));
+ on('cXoSug',async()=>{const r=await calRun('Reading the measurements',()=>ctool('calibration_find_crossovers',{}));if(r&&!r.error){CW.xr=r;if(r.crossover_hz>0)CW.xo=Math.round(r.crossover_hz);if(r.crossover_low_hz>0)CW.xo2=Math.round(r.crossover_low_hz);calRender()}});
+ on('cXoUse',async()=>{undoS.push(clone(D.state));const r=await ctool('calibration_set_crossovers',Object.assign({crossover_hz:CW.xo},calLayout().crossover_low_hz>0?{crossover_low_hz:CW.xo2}:{}));
+  if(r.error){CW.msg={err:true,t:r.error}}else{CW.xo=Math.round(r.crossover_hz);if(r.crossover_low_hz>0)CW.xo2=Math.round(r.crossover_low_hz);CW.before={};CW.after={};CW.eq={};CW.pol=[];CW.bal=null;toast('Crossover applied — next, measure each output for the EQ')}poll(true);await calRefresh();calRender()});
+ const bo=$('cBoost');if(bo)bo.onchange=()=>{CW.boost=clamp(num(bo.value)??CW.boost,0,6);bo.value=CW.boost};const sb=$('cSub');if(sb)sb.onchange=()=>{CW.sub=clamp(num(sb.value)??CW.sub,0,6);sb.value=CW.sub};
+ b.querySelectorAll('[data-paste]').forEach(e=>e.onclick=()=>{const o=+e.dataset.paste;rewTab=1;selectCh(3+o,'freq');setTimeout(()=>openRew(o-1),50)});
+ on('cEq',async()=>{undoS.push(clone(D.state));const outs=CW.st.outputs.filter(x=>x.measurement);
+  await calRun('REW is calculating the EQ',async()=>{for(const x of outs){const r=await ctool('rew_auto_eq',{channel:cOut(x.output),measurement:x.measurement.uuid,max_boost_db:CW.boost});
+   if(r.error){if(/nothing to correct/.test(r.error)){CW.eq[x.output]='already flat — no filters needed';continue}return{error:`Out ${x.output}: ${r.error}`}}
+   const k=r.filters.length;CW.eq[x.output]=`${k} filter${k==1?'':'s'} · ${cdev(r.summary.measured_deviation&&r.summary.measured_deviation.max_db)} → ${cdev(r.summary.predicted_deviation&&r.summary.predicted_deviation.max_db)} predicted`}return{}});
+  toast('EQ calculated by REW and applied');calRender()});
+ on('cBal',async()=>{undoS.push(clone(D.state));const r=await ctool('calibration_balance',{sub_boost_db:CW.sub});
+  CW.bal=r.error?{err:true,t:r.error}:{t:r.outputs.map(x=>`Out ${x.output} ${x.name}: ${x.gain_db>0?'+':''}${x.gain_db.toFixed(1)} dB`).join('   ')};poll(true);await calRefresh()});
+ on('cPolAll',async()=>{const r=await calRun('REW measures the pairs twice',()=>ctool('calibration_polarity',{}));calPolRes(r)});
+ b.querySelectorAll('[data-pa]').forEach(e=>e.onclick=()=>calWaitPol(+e.dataset.pa,false));
+ b.querySelectorAll('[data-pb]').forEach(e=>e.onclick=()=>calWaitPol(+e.dataset.pb,true));
+ const nm=$('cName');if(nm)nm.oninput=()=>CW.name=nm.value;const so=$('cSlot');if(so)so.onchange=()=>{CW.slot=+so.value;calRender()};
+ on('cSave',async()=>{const r=await calRun('Saving',()=>ctool('calibration_save',{slot:CW.slot,name:CW.name}));if(r){CW.saved=r.error?{err:true,t:r.error}:{t:`Done: “${r.name}” ${r.note}. A session with the same name is on this computer too.`};if(!r.error)toast('Calibration saved');calRender()}});
+}
+$('calPill').onclick=()=>CW.open?calClose():openCal(0);
+function applyHash(){const h=location.hash.slice(1).toLowerCase(),m=h.match(/^(out|in)([1-4])(?:\/(\w+))?$/);
+ const cm=h.match(/^calibrate(?:\/([1-8]))?$/);if(cm){refresh();openCal(cm[1]?+cm[1]-1:0);return}
+ if(h=='system'){sel={t:'sys'};page='sys'}else if(m){selectCh(m[1]=='out'?3+ +m[2]:+m[2]-1,m[3]=='rew'?'freq':m[3]||null);if(m[3]=='rew'&&m[1]=='out')setTimeout(()=>openRew(+m[2]-1),50);return}refresh()}
+setInterval(poll,700);poll(true).then(()=>{if(D)applyHash();pollLevels();pollRew();requestAnimationFrame(frame)});
+addEventListener('resize',()=>{if(mode=='live'){if(liveLayout!=(phone()?'rows':'cols'))renderLive()}else{renderConsole();drawEditor()}});
+setInterval(()=>{if(D&&!dragging){const ms=document.querySelector('.ms');if(ms){const live=LV&&LV.live;const t=!LV?'No level data yet':LV.simulated?'Meters: simulated by the demo unit':live?'Meters live':'No level data — is the unit connected?';
+ if(!ms.textContent.startsWith(t)&&mode!='live')renderConsole()}}},2000);
+</script>
+</body>
+</html>
