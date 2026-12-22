@@ -1,6 +1,6 @@
 [package]
 name = "opentracksdsp"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 description = "openTracksDSP 4x4 — open controller for the t.racks DSP 4x4 Mini (USB 0168:0821): desktop window, web interface, REST API and MCP for AI agents"
 

@@ -261,10 +261,16 @@ build computer. What the bridge relies on:
   state: `eq`, `crossover`, `dynamics`, `gate`, `delay`, `levels` (gains and mutes), `polarity`, `routing` (matrix),
   `names`. Links are not followed (each channel gets exactly what the session had).
 * **Token**: accepted as `Authorization: Bearer …` or `?token=…` (URL-decoded, so `%20` and `+` work). The web page
-  keeps it in `localStorage` and asks for it once when a request returns 401.
+  keeps it in `localStorage` and asks for it once when a request returns 401. `POST /api/token {"token": "…"}` (with the
+  current token) sets a new one, valid at once for all workers; it is not an MCP tool, so agents are not offered it. It
+  is stored in `settings.json`, or, when the program got its token at start (`--token`, `OPENTRACKSDSP_TOKEN`), in
+  `web-token.json` together with the start token it replaces: once the start token differs from that, the file is
+  dropped and the start token counts again.
 * **HTTPS**: tiny_http with rustls; the certificate is made with rcgen (self-signed) for `localhost`, `127.0.0.1`, the
-  computer name (and `.local`) and every local IPv4 address; it is renewed when a name is not covered. `GET /api/net`
-  and the addresses shown use `https://` then.
+  computer name (and `.local`) and every local IPv4 address, valid 800 days (Apple's limit is 825) for server use only.
+  At a start it is made again when a name is not covered or fewer than 200 days are left; names it had are kept.
+  `--redirect ADDR` adds a plain HTTP listener that answers everything with 307 to the HTTPS address (not 301/308:
+  browsers keep those even after HTTPS is turned off).
 * **Firewall** (Windows): *Allow* runs `netsh advfirewall firewall add rule name="openTracksDSP 4x4" program=<this exe> profile=private,domain`
   elevated; *Remove* deletes that rule and the one from before the rename (`OpenDSP 4x4`) with one elevated prompt.
 
@@ -275,5 +281,9 @@ build computer. What the bridge relies on:
 `ProtectSystem=strict`), `99-opentracksdsp.rules` (udev: the group `opentracksdsp` may open hidraw/usb 0168:0821) and
 `build-linux.sh` (static musl builds with cargo-zigbuild). On Linux the program uses hidapi's own hidraw backend
 (`linux-native-basic-udev`, reads sysfs), so it needs no libudev and the binary has no library dependencies.
+The service listens on 443 (HTTPS) and 80 (redirect) without root: the unit gives it `CAP_NET_BIND_SERVICE` and no
+other capability. Before an update the installer keeps the program, the unit file and the settings file, and goes back
+to all three together, because an older program does not know newer options. `OTD_CONF` in the settings file tells
+settings written by 0.1.0 (port 8080, moved to 443/80 if unchanged) from newer ones.
 The token reaches the service through `OPENTRACKSDSP_TOKEN` in `/etc/default/opentracksdsp`, so it does not show in
 the process list. Data files are written only when their content changed, through a temporary file and a rename.

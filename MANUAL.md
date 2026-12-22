@@ -8,7 +8,8 @@ The complete guide to the program. Installing it (Windows, Raspberry Pi) is in [
 * **Headless** (e.g. a small computer fixed to the DSP, reached over Wi-Fi):
   `opentracksdsp --headless --token SECRET`, then open `http://<its-address>:8080/?token=SECRET` (or open the plain
   address: the page asks for the token once and remembers it). Add `--https` for an encrypted connection with a
-  self-signed certificate (see *Web access* below).
+  self-signed certificate (see *Web access* below), and `--redirect 0.0.0.0:80` to send plain `http://` visitors there.
+  The Raspberry Pi installer sets this up on the standard ports: `https://<its-address>/`.
 * **Try without hardware**: `--link demo` uses a built-in simulated unit (its meters are simulated too).
 * Other links: `--link serial:COM3`, `--link tcp:192.168.1.50:5000`, `--link off` (offline editing). `--id N` picks the device id.
 * `--view out1/dyn` (or `out1..4[/dyn|/delay|/channel|/rew|/presets|/session|/web|/settings]`, `in1..4[/channel]`,
@@ -95,9 +96,14 @@ keyboard (a ring shows it): ↑/↓ = ±0.5 dB, Shift+↑/↓ = ±0.1 dB, Page U
 **Web access:** with a token, the addresses shown in the app carry it (`?token=…`); a plain address makes the page ask
 for it once (it is remembered in that browser). The token in the address is removed from the address bar after it is
 read. **HTTPS** (Settings, or `--https`): the app makes a self-signed certificate for its names and addresses
-(`tls-cert.pem` / `tls-key.pem` in the data folder, renewed when an address changes). Browsers warn once about a
+(`tls-cert.pem` / `tls-key.pem` in the data folder, renewed when it gets a new address or runs out: about two years). Browsers warn once about a
 self-signed certificate: choose *Advanced → continue*. MCP clients then need `https://…/mcp` and must accept the
 certificate.
+**Changing the token:** *Web & API → Access token* in the web page (on a phone: in the box behind the connection dot),
+or *Settings* in the desktop window. At least 8 characters, no spaces or accents; *Suggest a random one* makes one. The
+old token stops working at once, this browser takes over the new one, everything else has to be given it. With
+`--token` or the Raspberry Pi service, a token set in the web page is kept in `web-token.json` in the data folder and
+counts until the start token is changed; `sudo opentracksdsp-update --reset-token` replaces a forgotten one.
 **Protection against other web sites:** in a browser, only this program's own page may use the API. Changes sent by
 another site open in the same browser are refused (403), and without a token the API answers only to IP addresses,
 `localhost`, `.local` names and names without a dot, so a borrowed domain that points at the controller
@@ -163,7 +169,7 @@ Measured curves are kept in `rew_curves.json` in the data folder.
 
 ## For AI agents
 
-* MCP over HTTP: `POST http://<host>:8080/mcp` (JSON-RPC). With a token, send `Authorization: Bearer SECRET`.
+* MCP over HTTP: `POST http://<host>:8080/mcp` (JSON-RPC; `https://<host>/mcp` on a Raspberry Pi). With a token, send `Authorization: Bearer SECRET`.
 * MCP over stdio: run `opentracksdsp --mcp-stdio --no-web`.
 * Tools: describe_device, get_status, get_levels, get_links, link_channels, get_state, set_channel, set_peq_band, reset_peq, set_crossover,
   set_compressor, set_gate, apply_rew_filters, get_predicted_response, presets, sessions (save_snapshot, load_snapshot,

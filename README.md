@@ -113,11 +113,20 @@ The installer:
 
 * puts the program in `/usr/local/bin`, with a system user `opentracksdsp` and a udev rule so that user may open the DSP;
 * sets up a **systemd service**, started at every boot and restarted if it stops; data lives in `/var/lib/opentracksdsp`;
-* makes a **random access token** (the page asks for it once and remembers it) and listens on port 8080;
-* checks that the program answers, then prints the address to open, e.g. `http://opentracksdsp.local:8080/?token=…`.
+* makes a **random access token** (the page asks for it once and remembers it) and serves the page over
+  **HTTPS on port 443**; port 80 sends browsers there;
+* checks that the program answers, then prints the address to open, e.g. `https://opentracksdsp.local/?token=…`.
 
-Options: `--port 8081`, `--https` (self-signed certificate), `--token TEXT`, `--no-token` (anyone on the network may
-control the unit; only on a network you trust).
+The certificate is **self-signed** (made on the Pi), so the browser warns once: choose *Advanced → continue*. The
+connection is encrypted all the same.
+
+**Change the token** in the web page: *Web & API → Access token → Change token…* (on a phone: tap the connection dot,
+top left). It counts at once and stays after restarts and updates; other browsers and scripts need the new one.
+Forgotten: `sudo opentracksdsp-update --reset-token` on the Pi makes a new one and shows it.
+
+Options: `--port 8443` (another port, without the redirect), `--http` (not encrypted, port 80), `--token TEXT`,
+`--no-token` (anyone on the network may control the unit; only on a network you trust). If another program already uses
+port 443 the installer says so and changes nothing.
 
 ### 3 · Update, go back, remove
 
@@ -125,11 +134,18 @@ control the unit; only on a network you trust).
 |---|---|
 | `sudo opentracksdsp-update opentracksdsp-linux-aarch64.tar.gz` | update from an archive you copied over |
 | `sudo opentracksdsp-update` | update to the newest release from GitHub |
-| `sudo opentracksdsp-update --rollback` | go back to the version before the last update |
+| `sudo opentracksdsp-update --rollback` | go back to the version before the last update, with its port settings |
+| `sudo opentracksdsp-update --reset-token` | make a new access token (or give one: `--token TEXT`) |
 | `sudo /usr/local/lib/opentracksdsp/install.sh --uninstall` | remove it; add `--purge` to delete sessions and settings too |
 
 An update keeps the token, the port and all sessions. If the new version does not answer within 45 s, the
 installer puts the old one back by itself.
+
+**From 0.1.0** (it used `http://…:8080`): fetch the new installer and run it once, as for a first install:
+`curl -fsSLO https://github.com/lnx1-1/openTracksDSP/releases/latest/download/install.sh && sudo bash install.sh`.
+The page moves to HTTPS on 443 and 80; the token, the sessions and a port you chose yourself stay. Bookmarks, scripts
+and MCP clients need the new address. To keep the old one, add `--http --port 8080`. (0.1.0's own
+`opentracksdsp-update` also works, but keeps port 8080.)
 
 Everyday commands: `systemctl status opentracksdsp`, `journalctl -u opentracksdsp -f` (log),
 `sudo nano /etc/default/opentracksdsp` (token, port, more options), then `sudo systemctl restart opentracksdsp`.
@@ -200,5 +216,5 @@ window and writes `dist/opentracksdsp-linux-<arch>.tar.gz` – the same archives
 
 * On the t.racks DSP 4x4 Mini (firmware "4x4MINI V010") under Windows: every setting, read-back, presets, linking,
   reconnects, and the calibration wizard with REW 5.40.
-* Linux: the installer (install, token, update, automatic rollback, uninstall) under systemd in WSL (Ubuntu 24.04);
+* Linux: the installer (install, ports 443 and 80, token, update from 0.1.0, automatic rollback, uninstall) under systemd in WSL (Ubuntu 24.04);
   the ARM builds start and serve the page under qemu. Not yet on a real Pi with the unit connected.
