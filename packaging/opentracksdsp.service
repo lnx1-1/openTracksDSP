@@ -18,6 +18,9 @@ StateDirectory=opentracksdsp
 StateDirectoryMode=0750
 # sandbox: the program only needs its data folder, the network and the USB device
 NoNewPrivileges=yes
+# ports 80 and 443 without being root, and no other special right
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
 ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes
