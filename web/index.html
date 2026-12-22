@@ -121,7 +121,7 @@ button:disabled:not(.iconbtn){opacity:.45;cursor:default}
 .spin{width:12px;height:12px;border:2px solid var(--line2);border-top-color:var(--acc);border-radius:50%;animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
 #calPill b{font-weight:600}
 .cbox .sub{color:var(--t3);font-size:11.5px}
-.pop{position:fixed;z-index:20;background:var(--bg2);border:1px solid var(--line2);border-radius:10px;box-shadow:0 12px 40px #000a;padding:14px;width:380px;max-height:calc(100vh - 70px);overflow:auto}
+.pop{position:fixed;z-index:20;background:var(--bg2);border:1px solid var(--line2);border-radius:10px;box-shadow:0 12px 40px #000a;padding:14px;width:380px;max-width:calc(100vw - 16px);max-height:calc(100vh - 70px);overflow:auto}
 .pop h3{margin:0 0 10px;font-size:14px}
 .pop .sec{margin:14px 0 6px}
 .slots{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
@@ -151,7 +151,8 @@ button.danger{background:var(--bad);border-color:var(--bad);color:#fff;font-weig
 .sess{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:6px;cursor:pointer}.sess:hover{background:var(--bg3)}
 .sess b{font-weight:500}.sess small{color:var(--t3);display:block}.sess .x{margin-left:auto;visibility:hidden}.sess:hover .x{visibility:visible}
 .sess .pt{margin-left:auto;visibility:hidden;font-size:11.5px;padding:2px 8px}.sess .pt+.x{margin-left:0}.sess:hover .pt{visibility:visible}
-#modal .pgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px 12px;margin:4px 0 16px}#modal .pgrid label{display:flex;gap:6px;align-items:center;cursor:pointer}#modal .pgrid input{width:auto;margin:0}
+#modal .pgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px 12px;margin:4px 0 16px}#modal .pgrid label{display:flex;gap:6px;align-items:center;cursor:pointer}#modal .pgrid input,#modal .kshow input{width:auto;margin:0}#modal .kshow{display:flex;gap:6px;align-items:center;cursor:pointer}
+.tokRow{flex-wrap:nowrap}.tokRow button{flex:none}.phoneOnly{display:none}
 .libi{display:flex;align-items:center;gap:8px;padding:4px 6px;border-radius:6px}.libi:hover{background:var(--bg3)}.libi span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .libi small{color:var(--t4);font-size:10.5px}.libi button{padding:2px 10px;font-size:12px}.libi .x{padding:2px 6px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}.chips button{border-radius:12px;padding:2px 10px;font-size:11.5px}.chips button.on{background:var(--acc);border-color:var(--acc);color:#08131f}
@@ -230,6 +231,7 @@ canvas.hmeter{width:100%;height:8px;display:block;cursor:pointer}
 @media (max-height:520px){.lvhead .sub{display:none}.lvhead{min-height:22px}.lvg{font-size:16px;white-space:nowrap;margin-top:2px}.lvc{padding:6px 8px 8px}.lvf{margin:4px 0;min-height:80px}.lvb button{height:28px}#live{gap:4px;padding:6px 12px 8px}}
 @media (max-width:700px),(max-height:520px){
  header{gap:6px;padding:0 8px;overflow:hidden!important}.brand small,.brand>span,#savePill,#calPill,#webPill,#undoBtn,#redoBtn,#abInfo,#abSeg,#busy{display:none!important}
+ .phoneOnly{display:block}
  .brand{font-size:0;gap:0}#connPill b,#connPill .sub,#warnPill b,#warnPill .sub{display:none}#connPill,#warnPill{padding:0 10px;flex:none}
  #presetPill{flex:1 1 auto;min-width:0;max-width:none;padding:0 10px}#presetPill b{overflow:hidden;text-overflow:ellipsis;min-width:0}#presetPill .sub+b+.sub{display:none}
  .spacer{display:none}#modeSeg{flex:none}#modeSeg button{padding:3px 10px}
@@ -279,11 +281,42 @@ let loginP=null,loginNo=0;
 function login(){if(loginP)return loginP;
  if(Date.now()-loginNo<15000)return Promise.resolve(false);
  const again=!!TOKEN;
- loginP=ask('Token needed',(again?'That token was not accepted. ':'This controller asks for a token. ')+'It is set in the program\'s Settings → Web interface, or on a Raspberry Pi in /etc/default/opentracksdsp (the installer showed it). It is kept in this browser.','Connect',{input:'',max:200,pw:true})
+ loginP=ask('Token needed',(again?'That token was not accepted. ':'This controller asks for a token. ')+'In the desktop program it is under Settings → Web interface. On a Raspberry Pi the installer showed it; if it is lost, this command on the Pi makes a new one:','Connect',{input:'',max:200,pw:true,code:'sudo opentracksdsp-update --reset-token'})
   .then(t=>{loginP=null;if(t==null||!t.trim()){loginNo=Date.now();return false}setToken(t.trim());poll(true);return true});
  return loginP}
 async function api(path,body,method){const go=()=>fetch(path,{method:method||(body!==undefined?'POST':'GET'),headers:H,body:body!==undefined?JSON.stringify(body):undefined});
- let r=await go();if(r.status==401&&await login())r=await go();return r.json()}
+ let used=TOKEN,r=await go();
+ // refused while (or just before) the token was changed here: again with the new one
+ if(r.status==401&&tokenP)await tokenP;
+ // or changed in another tab of this browser
+ if(r.status==401){const s=localStorage.getItem('dsp_token');if(s&&s!=used&&TOKEN==used)setToken(s)}
+ if(r.status==401&&TOKEN!=used){used=TOKEN;r=await go()}
+ if(r.status==401&&await login())r=await go();return r.json()}
+// ---------- change the access token ----------
+let tokenP=null;
+function newToken(){const c='abcdefghjkmnpqrstuvwxyz23456789',r=[];while(r.length<16){const b=crypto.getRandomValues(new Uint8Array(1))[0];if(b<c.length*8)r.push(c[b%c.length])}return r.join('').replace(/(.{4})(?=.)/g,'$1-')}
+const tokenBad=t=>t.length<8?'Use at least 8 characters.':!/^[\x21-\x7e]+$/.test(t)?'Use only letters without accents, digits and signs, and no spaces.':'';
+function tokenDlg(has){closePop();closeMenu();const m=document.createElement('div');m.id='modal';
+ m.innerHTML=`<div class="mbox"><h3>${has?'Change the access token':'Set an access token'}</h3><p>${has?'The old token stops working at once.':'From then on nobody can open this controller without it.'} Other browsers, scripts and AI agents have to enter the new one. This browser remembers it.</p>
+  <input id="kNew" type="password" autocomplete="new-password" maxlength="128" placeholder="New token (at least 8 characters)" aria-label="New token"><input id="kRep" type="password" autocomplete="new-password" maxlength="128" placeholder="Repeat it" aria-label="Repeat the new token">
+  <div class="row" style="margin:-4px 0 12px"><label class="kshow"><input id="kShow" type="checkbox">Show</label><button id="kGen" class="mini" style="margin-left:auto">Suggest a random one</button></div>
+  ${location.protocol=='https:'||['localhost','127.0.0.1','[::1]'].includes(location.hostname)?'':'<p style="color:var(--warn)">This connection is not encrypted (HTTP): others on the same network could read the token.</p>'}
+  <p id="kErr" role="alert" style="color:var(--bad);min-height:1.3em;margin:0 0 8px"></p>
+  <div class="mfoot"><button id="mNo">Cancel</button><button id="mOk" class="primary">${has?'Change token':'Set token'}</button></div></div>`;
+ document.body.appendChild(m);const q=s=>m.querySelector(s),a=q('#kNew'),b=q('#kRep'),err=q('#kErr');let busy=false;
+ const close=()=>{m.remove();removeEventListener('keydown',key,true)};
+ const show=v=>{q('#kShow').checked=v;a.type=b.type=v?'text':'password'};
+ const ok=async()=>{if(busy)return;const t=a.value.trim(),bad=tokenBad(t)||(t!=b.value.trim()?'The two entries are not the same.':'');err.textContent=bad;if(bad)return;
+  busy=true;q('#mOk').disabled=true;let done;tokenP=new Promise(r=>done=r);
+  try{const r=await fetch('/api/token',{method:'POST',headers:H,body:JSON.stringify({token:t})}),j=await r.json().catch(()=>({}));
+   if(r.ok){setToken(t);close();toastOk(has?'Access token changed':'Access token set')}else err.textContent=r.status==401?'The token this browser has is not valid any more. Close this and enter the current one.':j.error||'The controller refused the change.'}
+  catch(e){err.textContent='No answer from the controller. Check whether the old or the new token works before trying again.'}
+  finally{done();tokenP=null;busy=false;q('#mOk').disabled=false}};
+ const key=e=>{if(e.key=='Escape'){e.preventDefault();e.stopPropagation();if(!busy)close()}else if(e.key=='Enter'&&(e.target==a||e.target==b)){e.preventDefault();e.stopPropagation();ok()}};
+ addEventListener('keydown',key,true);q('#mOk').onclick=ok;q('#mNo').onclick=()=>{if(!busy)close()};m.onpointerdown=e=>{if(e.target==m&&!busy)close()};
+ q('#kShow').onchange=e=>show(e.target.checked);q('#kGen').onclick=()=>{a.value=b.value=newToken();show(true);err.textContent='';a.focus();a.select()};a.focus()}
+// the row that opens it (Web & API box; on phones the connection box, as the first is hidden there)
+function tokenRow(p){const b=p.querySelector('.tokRow');api('/api/net').then(n=>{b.innerHTML=`<button>${n.token?'Change token…':'Set token…'}</button><span class="hint" style="margin:0">${n.token?'Asked for once per browser.':'None: everyone who can open this page can change the unit.'}</span>`;b.querySelector('button').onclick=()=>tokenDlg(n.token)}).catch(()=>{})}
 async function tool(name,args){const r=await api('/api/tool/'+name,args||{});if(r&&r.error)toast(r.error);poll(true);return r}
 
 // ---------- constants and device value grids (see MECHANICS.md) ----------
@@ -963,8 +996,8 @@ $('connPill').onclick=()=>{if(popKind=='conn'){closePop();return}const st=D.stat
  <div class="row" style="margin-top:6px"><input id="nPw" maxlength="4" placeholder="4 characters" style="width:110px"><button id="nGo" title="From the next connection on the unit must be unlocked with this password (also in the original editor). Write it down: removing a password is not known yet.">Lock with password</button></div>
  <div class="row" style="margin-top:6px"><button id="fReset" title="Deletes every preset in the unit and sets all values to factory defaults">Factory reset…</button></div>
  <div class="kv" style="margin-top:8px"><span>State</span><span>${esc(l.detail||l.state)}</span><span>Commands sent</span><span>${l.sent}</span><span>Retries / timeouts</span><span>${l.retries} / ${l.timeouts}</span><span>Bad checksums</span><span>${l.bad_checksums}</span><span>Reconnects</span><span>${l.reconnects}</span><span>Meters</span><span>every ${l.meter_interval_ms??'–'} ms · ${l.meter_misses??0} missed</span></div>
- <div class="cap sec">Recent</div><div class="log">${(D.log||[]).slice(0,20).map(x=>esc(x.t.toFixed(1)+'s  '+x.text)).join('\n')}</div></details>`);
- let t=cur;const btn=()=>{const same=t==cur&&(t!='other'||$('tAddr').value.trim()==''),b=$('tGo');
+ <div class="cap sec">Recent</div><div class="log">${(D.log||[]).slice(0,20).map(x=>esc(x.t.toFixed(1)+'s  '+x.text)).join('\n')}</div></details><div class="phoneOnly"><div class="cap sec">Access token</div><div class="row tokRow"></div></div>`);
+ tokenRow(p);let t=cur;const btn=()=>{const same=t==cur&&(t!='other'||$('tAddr').value.trim()==''),b=$('tGo');
   b.textContent=same&&on?'Connected':same&&t=='off'?'Working offline':same?'Try again':'Switch connection';b.disabled=same&&(on||t=='off');b.className=b.disabled?'':'primary'};
  p.querySelectorAll('#tSeg button').forEach(b=>b.onclick=()=>{t=b.dataset.v;p.querySelectorAll('#tSeg button').forEach(x=>x.classList.toggle('on',x==b));$('tAddr').style.display=t=='other'?'':'none';btn()});
  $('tAddr').oninput=btn;btn();
@@ -1015,10 +1048,11 @@ $('warnPill').onclick=()=>{if(popKind=='warn'){closePop();return}const W=warning
  p.querySelectorAll('[data-w]').forEach(e=>e.onclick=()=>{const w=W[+e.dataset.w];closePop();if(w.ch!=null)selectCh(w.ch)})};
 $('webPill').onclick=()=>{if(popKind=='web'){closePop();return}const b=location.origin;
  const p=openPop('web',$('webPill'),`<h3>Web &amp; API</h3><div class="kv" style="grid-template-columns:auto 1fr"><span>This page</span><span><code>${b}/</code></span><span>From the network</span><span id="lanAddr">…</span><span>MCP (AI agents)</span><span><code>${b}/mcp</code></span><span>REST</span><span><code>${b}/api/tools</code></span></div><div class="hint" id="lanHint" style="margin-top:6px"></div>
+ <div class="cap sec">Access token</div><div class="row tokRow"></div>
  <div class="hint">Suggested flow with REW (its API switched on): <code>rew_status</code> → <code>save_snapshot</code> → <code>rew_measure</code> → <code>rew_auto_eq</code> → <code>rew_measure</code> again to check. Without the API: REW's <i>Export filter settings as text</i> → <code>apply_rew_filters</code>. Agents can read <code>get_levels</code> to check nothing clips.</div>
  <div class="cap sec">Tools</div><div id="toolList" class="hint" style="max-height:220px;overflow:auto">loading…</div>`,true);
- api('/api/net').then(n=>{$('lanAddr').innerHTML=n.network&&n.lan_ip?`<code>${location.protocol}//${esc(n.lan_ip)}:${location.port||n.port}/</code>`:'<span style="color:var(--t3)">off</span>';
-  $('lanHint').textContent=n.network?(n.lan_ip?'Other devices on the network can open this address'+(n.token?' (they are asked for the token once)':'')+'. If they cannot reach it, allow the program through the Windows firewall in the desktop window: Settings → Windows firewall.':'No network address found on the controller.'):'Only the controller computer can connect now. To open it from a phone or tablet, switch Access to “Whole network” in the desktop window\'s Settings.'}).catch(()=>{});
+ tokenRow(p);api('/api/net').then(n=>{$('lanAddr').innerHTML=n.network&&n.lan_ip?`<code>${location.protocol}//${esc(n.lan_ip)}${location.port?':'+location.port:''}/</code>`:'<span style="color:var(--t3)">off</span>';
+  $('lanHint').textContent=n.network?(n.lan_ip?'Other devices on the network can open this address'+(n.token?' (they are asked for the token once)':'')+'.'+(n.windows?' If they cannot reach it, allow the program through the Windows firewall in the desktop window: Settings → Windows firewall.':''):'No network address found on the controller.'):'Only the controller computer can connect now. To open it from a phone or tablet, switch Access to “Whole network” in the desktop window\'s Settings.'}).catch(()=>{});
  api('/api/tools').then(t=>{$('toolList').innerHTML=t.map(x=>`<div style="margin:4px 0"><code>${esc(x.name)}</code> ${esc(x.description)}</div>`).join('')})};
 // ---------- REW: automatic (through REW's API) and manual (paste) ----------
 let RC=null,rcRev=-1,showRew=true,REWJ=null,rewTab=0,rewWork=null,rewT0=0;
@@ -1105,7 +1139,7 @@ function toast(t,ok){const e=document.createElement('div');e.className='toast'+(
 const toastOk=t=>toast(t,true);
 // small dialog: Enter = OK, Esc = cancel. With `input` it asks for a text and resolves to it (or null).
 function ask(title,text,okLabel,opt){opt=opt||{};return new Promise(res=>{closeMenu();const m=document.createElement('div');m.id='modal';
- m.innerHTML=`<div class="mbox"><h3>${esc(title)}</h3>${text?`<p>${esc(text)}</p>`:''}${opt.input!=null?`<input id="mIn" ${opt.pw?'type="password" autocomplete="current-password"':''} maxlength="${opt.max||32}" value="${esc(opt.input)}">`:''}<div class="mfoot"><span class="hint">Enter = ${esc(okLabel)} · Esc = cancel</span><button id="mNo">Cancel</button><button id="mOk" class="${opt.danger?'danger':'primary'}">${esc(okLabel)}</button></div></div>`;
+ m.innerHTML=`<div class="mbox"><h3>${esc(title)}</h3>${text?`<p>${esc(text)}</p>`:''}${opt.code?`<p style="margin-top:-8px"><code>${esc(opt.code)}</code></p>`:''}${opt.input!=null?`<input id="mIn" ${opt.pw?'type="password" autocomplete="current-password"':''} maxlength="${opt.max||32}" value="${esc(opt.input)}">`:''}<div class="mfoot"><span class="hint">Enter = ${esc(okLabel)} · Esc = cancel</span><button id="mNo">Cancel</button><button id="mOk" class="${opt.danger?'danger':'primary'}">${esc(okLabel)}</button></div></div>`;
  document.body.appendChild(m);const inp=m.querySelector('#mIn');const done=v=>{m.remove();removeEventListener('keydown',key,true);res(v)};
  const ok=()=>done(inp?inp.value:true),no=()=>done(inp?null:false);
  const key=e=>{if(e.key=='Enter'){e.preventDefault();e.stopPropagation();ok()}else if(e.key=='Escape'){e.preventDefault();e.stopPropagation();no()}};

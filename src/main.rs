@@ -28,7 +28,10 @@ USAGE: opentracksdsp [options]
   --bind ADDR             web server address (default 127.0.0.1:8080, headless 0.0.0.0:8080)
   --token TEXT            require this token for the API (header 'Authorization: Bearer TEXT' or ?token=TEXT);
                           the environment variable OPENTRACKSDSP_TOKEN does the same
+                          (a token set later on the web page is used until this one is changed)
   --https                 serve the web page over HTTPS (self-signed certificate in the data folder)
+  --redirect ADDR         with HTTPS: also listen here with plain HTTP and send browsers to the
+                          HTTPS address, e.g. --bind 0.0.0.0:443 --https --redirect 0.0.0.0:80
   --no-web                desktop window without the web server
   --link KIND             usb (default), demo, off, serial:COM3, tcp:192.168.1.50:5000
   --id N                  device id 1..250 (default 1)
@@ -45,6 +48,7 @@ pub struct Options {
     pub bind: Option<String>,
     pub token: Option<String>,
     pub https: bool,
+    pub redirect: Option<String>,
     pub no_web: bool,
     pub link: String,
     pub id: u8,
@@ -56,7 +60,7 @@ pub struct Options {
 }
 
 fn parse_args() -> Options {
-    let mut o = Options { headless: false, bind: None, token: None, https: false, no_web: false, link: "usb".into(), id: 1, data: None, mcp_stdio: false, screenshot: None, view: None, rew: None };
+    let mut o = Options { headless: false, bind: None, token: None, https: false, redirect: None, no_web: false, link: "usb".into(), id: 1, data: None, mcp_stdio: false, screenshot: None, view: None, rew: None };
     let mut it = std::env::args().skip(1);
     while let Some(a) = it.next() {
         match a.as_str() {
@@ -64,6 +68,7 @@ fn parse_args() -> Options {
             "--bind" => o.bind = it.next(),
             "--token" => o.token = it.next(),
             "--https" => o.https = true,
+            "--redirect" => o.redirect = it.next(),
             "--no-web" => o.no_web = true,
             "--link" => o.link = it.next().unwrap_or_else(|| "usb".into()),
             "--id" => o.id = it.next().and_then(|v| v.parse().ok()).unwrap_or(1).clamp(1, 250),
@@ -86,10 +91,8 @@ fn parse_args() -> Options {
             }
         }
     }
-    // a service can pass the token without showing it in the process list
-    if o.token.is_none() {
-        o.token = std::env::var("OPENTRACKSDSP_TOKEN").ok().filter(|t| !t.trim().is_empty());
-    }
+    // a service can pass the token without showing it in the process list (set but empty: none)
+    o.token = o.token.or_else(|| std::env::var("OPENTRACKSDSP_TOKEN").ok()).map(|t| t.trim().to_string());
     o
 }
 
@@ -144,10 +147,30 @@ fn main() {
         let bind = opt.bind.clone().unwrap_or_else(|| if opt.headless { format!("0.0.0.0:{}", st.port) } else { st.bind() });
         let mut st = st.clone();
         st.tls |= opt.https;
-        match web::WebConfig::from_settings(&st, &engine.data_dir, bind, opt.token.clone().or_else(|| st.token())).and_then(|c| web::start(engine.clone(), c)) {
+        let token = settings::start_token(opt.token.as_deref(), &st, &engine.data_dir);
+        match web::WebConfig::from_settings(&st, &engine.data_dir, bind, token)
+            .and_then(|c| web::start(engine.clone(), web::WebConfig { launch: opt.token.clone(), ..c }))
+        {
             Ok(a) => {
                 engine.log(format!("web interface and API on {}://{a}/  (MCP: POST /mcp)", web::scheme()));
+                if let Some(r) = &opt.redirect {
+                    let port = a.rsplit(':').next().and_then(|p| p.parse().ok()).unwrap_or(443);
+                    let res = if st.tls { web::start_redirect(r, port) } else { Err("--redirect needs --https".into()) };
+                    match res {
+                        Ok(r) => engine.log(format!("http://{r}/ sends browsers to HTTPS")),
+                        // the web interface itself runs, so this is no reason to stop
+                        Err(e) => {
+                            eprintln!("{e}");
+                            engine.log(e);
+                        }
+                    }
+                }
                 web_addr = Some(a);
+            }
+            Err(e) if opt.headless => {
+                // nothing to use without it: stop with a message, a service then tries again
+                eprintln!("{e}");
+                std::process::exit(1);
             }
             Err(e) => engine.log(e),
         }

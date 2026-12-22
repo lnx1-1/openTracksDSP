@@ -26,7 +26,12 @@ pub fn write_file(path: &Path, data: impl AsRef<[u8]>) -> std::io::Result<()> {
     tmp.push(".tmp");
     let tmp = PathBuf::from(tmp);
     {
-        let mut f = std::fs::File::create(&tmp)?;
+        let mut o = std::fs::OpenOptions::new();
+        o.write(true).create(true).truncate(true);
+        // the token and the certificate's key are in here: only for the user running this
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut o, 0o600);
+        let mut f = o.open(&tmp)?;
         f.write_all(data)?;
         f.sync_all()?;
     }
@@ -79,6 +84,41 @@ impl Settings {
     }
 }
 
+/// A token set on the web page of a program that got its token at start (web-token.json).
+#[derive(Serialize, Deserialize)]
+struct WebToken {
+    token: String,
+    /// the start token it was set instead of
+    replaces: String,
+}
+
+fn web_token_path(dir: &Path) -> PathBuf {
+    dir.join("web-token.json")
+}
+
+/// Keep a token set on the web page. The start token itself lives where the program may not
+/// write (the service's /etc/default file), so the new one is kept beside it.
+pub fn store_web_token(dir: &Path, launch: &str, token: &str) -> Result<(), String> {
+    let t = serde_json::to_string_pretty(&WebToken { token: token.into(), replaces: launch.into() }).map_err(|e| e.to_string())?;
+    write_file(&web_token_path(dir), t).map_err(|e| format!("the token could not be saved: {e}"))
+}
+
+/// The token to ask for. The last change wins: one set on the web page counts as long as the
+/// start token is still the one it replaced; editing the start token (a forgotten token, over
+/// SSH) puts that one in force and forgets the web page's. An empty start token means none;
+/// without a start token, settings.json decides.
+pub fn start_token(launch: Option<&str>, st: &Settings, dir: &Path) -> Option<String> {
+    let Some(l) = launch else { return st.token() };
+    let p = web_token_path(dir);
+    if let Some(w) = std::fs::read_to_string(&p).ok().and_then(|t| serde_json::from_str::<WebToken>(&t).ok()) {
+        if w.replaces == l && !w.token.is_empty() {
+            return Some(w.token);
+        }
+        let _ = std::fs::remove_file(&p);
+    }
+    (!l.is_empty()).then(|| l.to_string())
+}
+
 /// This computer's address in the local network, for opening the web page from another device.
 /// Prefers the adapter that has a default gateway (the real LAN) over VPN, VirtualBox or Hyper-V ones.
 pub fn local_ip() -> Option<String> {
@@ -104,6 +144,12 @@ pub fn local_ips() -> Vec<String> {
     for (ip, gw) in ipconfig_adapters() {
         if let Some(rank) = lan_rank(&ip) {
             v.push((if gw { rank } else { rank + 10 }, ip));
+        }
+    }
+    #[cfg(target_os = "linux")]
+    for ip in fib_local(&std::fs::read_to_string("/proc/net/fib_trie").unwrap_or_default()) {
+        if let Some(rank) = lan_rank(&ip) {
+            v.push((rank + 10, ip));
         }
     }
     // the interface the default route uses (may be a VPN); no packet is sent
@@ -142,6 +188,21 @@ fn lan_rank(ip: &str) -> Option<u8> {
         (172, b) if (16..32).contains(&b) => Some(2),
         _ => Some(3),
     }
+}
+
+/// This computer's own IPv4 addresses in Linux' routing table: the "|-- ADDRESS" lines followed
+/// by "/32 host LOCAL".
+#[cfg(any(target_os = "linux", test))]
+fn fib_local(text: &str) -> Vec<String> {
+    let (mut out, mut last) = (Vec::new(), "");
+    for l in text.lines().map(str::trim) {
+        if let Some(a) = l.strip_prefix("|-- ") {
+            last = a;
+        } else if l == "/32 host LOCAL" && !out.iter().any(|x| x == last) {
+            out.push(last.to_string());
+        }
+    }
+    out
 }
 
 /// (IPv4 address, has an IPv4 default gateway) for each adapter `ipconfig` lists.
@@ -258,12 +319,15 @@ pub fn firewall_remove() -> Result<bool, String> {
 /// Names the HTTPS certificate is made for: localhost, this computer's name and its LAN addresses.
 fn cert_names() -> Vec<String> {
     let mut v = vec!["localhost".to_string(), "127.0.0.1".to_string()];
-    for k in ["COMPUTERNAME", "HOSTNAME"] {
-        if let Ok(h) = std::env::var(k) {
-            let h = h.trim().to_lowercase();
-            if !h.is_empty() && !v.contains(&h) {
-                v.push(h.clone());
-                v.push(format!("{h}.local"));
+    // a Linux service has no HOSTNAME variable, so the kernel is asked first
+    let names = [std::fs::read_to_string("/proc/sys/kernel/hostname").ok(), std::env::var("COMPUTERNAME").ok(), std::env::var("HOSTNAME").ok()];
+    for h in names.into_iter().flatten() {
+        let h = h.trim().to_lowercase();
+        let short = h.split('.').next().unwrap_or("").to_string();
+        for n in [h.clone(), short.clone(), format!("{short}.local")] {
+            // a certificate takes only ASCII names (Windows allows others)
+            if !short.is_empty() && n.is_ascii() && !v.contains(&n) {
+                v.push(n);
             }
         }
     }
@@ -275,29 +339,113 @@ fn cert_names() -> Vec<String> {
     v
 }
 
+/// How long a certificate is valid. Apple's systems refuse server certificates over 825 days.
+const CERT_DAYS: i64 = 800;
+/// It is replaced at a program start when fewer days than this are left.
+const CERT_RENEW_DAYS: i64 = 200;
+
+/// Days since 1970-01-01, today.
+fn today() -> i64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64 / 86_400).unwrap_or(0)
+}
+
+/// (year, month, day) of a day counted from 1970-01-01 (proleptic Gregorian calendar).
+fn ymd(days: i64) -> (i32, u8, u8) {
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    ((yoe + era * 400 + i64::from(m <= 2)) as i32, m as u8, d as u8)
+}
+
 /// The self-signed certificate and key (PEM) for HTTPS, kept in the data folder as
-/// tls-cert.pem / tls-key.pem. Made again when this computer got an address it does not cover.
+/// tls-cert.pem / tls-key.pem. Made again when this computer got a name or address it does not
+/// cover, or when it runs out soon. The names it had are kept, so moving between two networks
+/// does not make browsers ask again each time.
 pub fn tls_cert(dir: &Path) -> Result<(Vec<u8>, Vec<u8>), String> {
     let (cp, kp, np) = (dir.join("tls-cert.pem"), dir.join("tls-key.pem"), dir.join("tls-names.txt"));
-    let want = cert_names();
+    let mut names = cert_names();
+    let now = today();
+    // first line "until <day number>", then the names (files from 0.1.0 have no such line)
     if let (Ok(c), Ok(k), Ok(n)) = (std::fs::read(&cp), std::fs::read(&kp), std::fs::read_to_string(&np)) {
-        let have: Vec<&str> = n.lines().collect();
-        if want.iter().all(|w| have.contains(&w.as_str())) {
-            return Ok((c, k));
+        if let Some(until) = n.lines().next().and_then(|l| l.strip_prefix("until ")).and_then(|d| d.trim().parse::<i64>().ok()) {
+            let have: Vec<String> = n.lines().skip(1).map(str::to_string).collect();
+            if until - now >= CERT_RENEW_DAYS && names.iter().all(|w| have.contains(w)) {
+                return Ok((c, k));
+            }
+            for h in have {
+                if names.len() < 40 && !names.contains(&h) {
+                    names.push(h);
+                }
+            }
         }
     }
-    let ck = rcgen::generate_simple_self_signed(want.clone()).map_err(|e| format!("could not make the certificate: {e}"))?;
-    let (c, k) = (ck.cert.pem().into_bytes(), ck.key_pair.serialize_pem().into_bytes());
+    let err = |e: rcgen::Error| format!("could not make the certificate: {e}");
+    let mut p = rcgen::CertificateParams::new(names.clone()).map_err(err)?;
+    // from a month ago: a Pi has no clock of its own and may be behind when it starts
+    let until = now + CERT_DAYS - 30;
+    let date = |d: i64| {
+        let (y, m, d) = ymd(d);
+        rcgen::date_time_ymd(y, m, d)
+    };
+    p.not_before = date(now - 30);
+    p.not_after = date(until);
+    p.distinguished_name = rcgen::DistinguishedName::new();
+    p.distinguished_name.push(rcgen::DnType::CommonName, "openTracksDSP 4x4 (self-signed)");
+    p.key_usages = vec![rcgen::KeyUsagePurpose::DigitalSignature];
+    p.extended_key_usages = vec![rcgen::ExtendedKeyUsagePurpose::ServerAuth];
+    let key = rcgen::KeyPair::generate().map_err(err)?;
+    let cert = p.self_signed(&key).map_err(err)?;
+    let (c, k) = (cert.pem().into_bytes(), key.serialize_pem().into_bytes());
     let _ = std::fs::create_dir_all(dir);
+    // the list goes first and comes back last: cut off in between, the pair is made again
+    let _ = std::fs::remove_file(&np);
     write_file(&cp, &c).map_err(|e| e.to_string())?;
     write_file(&kp, &k).map_err(|e| e.to_string())?;
-    let _ = write_file(&np, want.join("\n"));
+    let _ = write_file(&np, format!("until {until}\n{}", names.join("\n")));
     Ok((c, k))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn addresses_in_the_routing_table() {
+        let t = "Main:\n  +-- 0.0.0.0/0 3 0 5\n     |-- 0.0.0.0\n        /0 universe UNICAST\n     |-- 192.168.1.0\n        /24 link UNICAST\n     |-- 192.168.1.184\n        /32 host LOCAL\nLocal:\n     |-- 192.168.1.184\n        /32 host LOCAL\n     |-- 192.168.1.255\n        /32 link BROADCAST\n";
+        assert_eq!(fib_local(t), ["192.168.1.184"]);
+    }
+
+    #[test]
+    fn calendar_days() {
+        assert_eq!(ymd(0), (1970, 1, 1));
+        assert_eq!(ymd(11_016), (2000, 2, 29));
+        assert_eq!(ymd(20_810), (2026, 12, 23));
+        assert_eq!(ymd(20_819), (2027, 1, 1));
+    }
+
+    #[test]
+    fn certificate_is_kept_and_renewed() {
+        let dir = std::env::temp_dir().join(format!("opentracksdsp-cert-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let a = tls_cert(&dir).unwrap();
+        assert_eq!(tls_cert(&dir).unwrap(), a, "kept while it fits");
+        let np = dir.join("tls-names.txt");
+        let names = std::fs::read_to_string(&np).unwrap();
+        // soon to run out, with a name from another network: made again, and the name stays
+        std::fs::write(&np, format!("until {}\n{}\n10.9.8.7", today() + 10, names.lines().skip(1).collect::<Vec<_>>().join("\n"))).unwrap();
+        let b = tls_cert(&dir).unwrap();
+        assert_ne!(a, b);
+        assert!(std::fs::read_to_string(&np).unwrap().lines().any(|l| l == "10.9.8.7"));
+        // the list 0.1.0 wrote has no date
+        std::fs::write(&np, "localhost").unwrap();
+        assert_ne!(tls_cert(&dir).unwrap(), b);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn write_file_skips_unchanged_and_replaces_whole() {

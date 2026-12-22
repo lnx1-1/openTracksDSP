@@ -5,14 +5,18 @@ use crate::engine::Engine;
 use crate::model::DspState;
 use serde_json::{json, Value};
 use std::io::Read;
-use std::sync::Arc;
+use std::sync::{Arc, RwLock};
 use tiny_http::{Header, Method, Response, Server};
 
 const INDEX: &str = include_str!("../web/index.html");
 
+#[derive(Default)]
 pub struct WebConfig {
     pub bind: String,
     pub token: Option<String>,
+    /// The token given at start (--token or the service's settings file), if any: a token set on
+    /// the web page is then kept beside it instead of in settings.json (see settings::start_token).
+    pub launch: Option<String>,
     /// HTTPS with this certificate and key (PEM)
     pub tls: Option<(Vec<u8>, Vec<u8>)>,
 }
@@ -21,8 +25,17 @@ impl WebConfig {
     /// From the saved settings (the certificate is made when HTTPS is on and none fits yet).
     pub fn from_settings(st: &crate::settings::Settings, dir: &std::path::Path, bind: String, token: Option<String>) -> Result<WebConfig, String> {
         let tls = if st.tls { Some(crate::settings::tls_cert(dir)?) } else { None };
-        Ok(WebConfig { bind, token, tls })
+        Ok(WebConfig { bind, token, launch: None, tls })
     }
+}
+
+/// What the workers of one running server share.
+struct Ctx {
+    /// the address it listens on
+    addr: String,
+    /// the token it asks for; the web page can change it while the server runs
+    token: RwLock<Option<String>>,
+    launch: Option<String>,
 }
 
 static TLS_ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -74,21 +87,85 @@ pub fn start(engine: Arc<Engine>, cfg: WebConfig) -> Result<String, String> {
     let addr = server.server_addr().to_ip().map(|a| a.to_string()).unwrap_or(cfg.bind.clone());
     let server = Arc::new(server);
     *CURRENT.lock().unwrap() = Some(server.clone());
-    let token = cfg.token.clone();
+    let ctx = Arc::new(Ctx { addr: addr.clone(), token: RwLock::new(cfg.token), launch: cfg.launch });
     for n in 0..WORKERS {
         let s = server.clone();
         let e = engine.clone();
-        let tk = token.clone();
+        let c = ctx.clone();
         std::thread::Builder::new()
             .name(format!("web-{n}"))
             .spawn(move || {
                 for req in s.incoming_requests() {
-                    handle(&e, tk.as_deref(), req);
+                    handle(&e, &c, req);
                 }
             })
             .ok();
     }
     Ok(addr)
+}
+
+/// A second, plain HTTP server that only sends browsers on to the HTTPS address (port 80 on the
+/// Pi). Temporary redirects: browsers remember permanent ones even after HTTPS is turned off.
+pub fn start_redirect(bind: &str, https_port: u16) -> Result<String, String> {
+    let server = Arc::new(Server::http(bind).map_err(|e| format!("the redirect to HTTPS could not start on {bind}: {e}"))?);
+    let addr = server.server_addr().to_ip().map(|a| a.to_string()).unwrap_or_else(|| bind.to_string());
+    for n in 0..2 {
+        let s = server.clone();
+        std::thread::Builder::new()
+            .name(format!("redirect-{n}"))
+            .spawn(move || {
+                for req in s.incoming_requests() {
+                    let to = https_location(&header(&req, "Host").unwrap_or_default(), req.url(), https_port);
+                    let _ = match to.and_then(|u| Header::from_bytes("Location", u).ok()) {
+                        Some(h) => req.respond(Response::from_string("This controller uses HTTPS.\n").with_status_code(307).with_header(h)),
+                        None => req.respond(Response::from_string("open this controller with https://\n").with_status_code(400)),
+                    };
+                }
+            })
+            .ok();
+    }
+    Ok(addr)
+}
+
+/// The https:// address for a request that came in over plain HTTP; None when the Host header
+/// is missing or not a plain name or address.
+fn https_location(host: &str, url: &str, port: u16) -> Option<String> {
+    let h = host_only(host);
+    let v6 = h.parse::<std::net::Ipv6Addr>().is_ok();
+    let name = !h.is_empty() && h.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_'));
+    if !(v6 || name) || !url.starts_with('/') {
+        return None;
+    }
+    let h = if v6 { format!("[{h}]") } else { h.to_string() };
+    let p = if port == 443 { String::new() } else { format!(":{port}") };
+    Some(format!("https://{h}{p}{url}"))
+}
+
+/// A token people can type and every client can send in a header.
+fn check_new_token(t: &str) -> Result<(), String> {
+    if t.len() < 8 {
+        Err("use at least 8 characters".into())
+    } else if t.len() > 128 {
+        Err("use at most 128 characters".into())
+    } else if !t.chars().all(|c| c.is_ascii_graphic()) {
+        Err("use only letters without accents, digits and signs, and no spaces".into())
+    } else {
+        Ok(())
+    }
+}
+
+/// Set a new token from the web page: stored first, then valid at once for every request.
+fn change_token(e: &Engine, ctx: &Ctx, new: &str) -> Result<(), String> {
+    check_new_token(new)?;
+    let mut cur = ctx.token.write().unwrap();
+    match &ctx.launch {
+        Some(l) => crate::settings::store_web_token(&e.data_dir, l, new)?,
+        None => e.set_token(new)?,
+    }
+    *cur = Some(new.to_string());
+    drop(cur);
+    e.log("the access token was changed on the web page");
+    Ok(())
 }
 
 fn hdr(k: &str, v: &str) -> Header {
@@ -174,7 +251,9 @@ fn set_pointer(state: &mut DspState, pointer: &str, value: Value) -> Result<(), 
     Ok(())
 }
 
-fn handle(e: &Engine, token: Option<&str>, mut req: tiny_http::Request) {
+fn handle(e: &Engine, ctx: &Ctx, mut req: tiny_http::Request) {
+    let token = ctx.token.read().unwrap().clone();
+    let token = token.as_deref();
     let url = req.url().to_string();
     let path = url.split('?').next().unwrap_or("").to_string();
     let query = url.split('?').nth(1).unwrap_or("").to_string();
@@ -297,10 +376,20 @@ fn handle(e: &Engine, token: Option<&str>, mut req: tiny_http::Request) {
             }
         }
         (Method::Get, "/api/net") => {
-            let st = e.settings();
-            let lan = crate::settings::local_ip();
-            json_resp(200, &json!({"port": st.port, "network": st.network, "lan_ip": lan, "token": !st.token.trim().is_empty()}))
+            // what is running, not what settings.json says: a service gets both from its start options
+            let a = ctx.addr.parse::<std::net::SocketAddr>().ok();
+            json_resp(200, &json!({
+                "port": a.map(|a| a.port()),
+                "network": a.is_some_and(|a| !a.ip().is_loopback()),
+                "lan_ip": crate::settings::local_ip(),
+                "token": token.is_some(),
+                "windows": cfg!(windows),
+            }))
         }
+        (Method::Post, "/api/token") => match change_token(e, ctx, args.get("token").and_then(|v| v.as_str()).unwrap_or("").trim()) {
+            Ok(()) => json_resp(200, &json!({"ok": true})),
+            Err(x) => json_resp(400, &json!({"error": x})),
+        },
         (Method::Post, p) if p.starts_with("/api/tool/") => {
             let name = &p["/api/tool/".len()..];
             match api::call(e, name, &args) {
@@ -341,6 +430,66 @@ mod tests {
         }
     }
 
+    #[test]
+    fn redirect_addresses() {
+        assert_eq!(https_location("opentracksdsp.local", "/?token=a%20b", 443).as_deref(), Some("https://opentracksdsp.local/?token=a%20b"));
+        assert_eq!(https_location("192.168.1.5:80", "/", 8443).as_deref(), Some("https://192.168.1.5:8443/"));
+        assert_eq!(https_location("[fe80::1]:80", "/x", 443).as_deref(), Some("https://[fe80::1]/x"));
+        for (h, u) in [("", "/"), ("a/b", "/"), ("a b", "/"), ("user@evil.example", "/"), ("pi.local", "http://evil.example/")] {
+            assert_eq!(https_location(h, u, 443), None, "{h} {u}");
+        }
+    }
+
+    /// POST with a token; the status code and the body.
+    fn post(addr: &str, path: &str, token: &str, body: &str) -> (u16, String) {
+        use std::io::Write;
+        let mut c = std::net::TcpStream::connect(addr).unwrap();
+        c.set_read_timeout(Some(std::time::Duration::from_secs(2))).unwrap();
+        write!(c, "POST {path} HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer {token}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).unwrap();
+        let mut b = String::new();
+        let _ = c.read_to_string(&mut b);
+        (b.split_whitespace().nth(1).unwrap().parse().unwrap(), b)
+    }
+
+    #[test]
+    fn token_changes_while_running_and_survives_a_restart() {
+        use crate::settings::start_token;
+        let dir = std::env::temp_dir().join(format!("opentracksdsp-token-test-{}", std::process::id()));
+        let e = Engine::start(crate::link::LinkConfig::Off, 1, dir.clone());
+        let a = "127.0.0.1:18433";
+        let launch = Some("from-the-file".to_string());
+        // not through start(): the other test restarts the one running server
+        let server = Arc::new(Server::http(a).unwrap());
+        let ctx = Arc::new(Ctx { addr: a.into(), token: RwLock::new(launch.clone()), launch: launch.clone() });
+        {
+            let (s, e, c) = (server.clone(), e.clone(), ctx.clone());
+            std::thread::spawn(move || s.incoming_requests().for_each(|r| handle(&e, &c, r)));
+        }
+        let new = r#"{"token":"my-new-token"}"#;
+        assert_eq!(post(a, "/api/token", "wrong", new).0, 401);
+        for bad in [r#"{"token":"short"}"#, r#"{"token":"has a space"}"#, r#"{"token":"müsliriegel"}"#, "{}"] {
+            assert_eq!(post(a, "/api/token", "from-the-file", bad).0, 400, "{bad}");
+        }
+        assert_eq!(get(a, "/api/rev?token=from-the-file"), Some(200));
+        assert_eq!(post(a, "/api/token", "from-the-file", new).0, 200);
+        assert_eq!(get(a, "/api/rev?token=from-the-file"), Some(401));
+        assert_eq!(get(a, "/api/rev?token=my-new-token"), Some(200));
+        // the next start with the same file keeps it; an edited file wins, for good
+        let st = e.settings();
+        assert_eq!(start_token(launch.as_deref(), &st, &dir).as_deref(), Some("my-new-token"));
+        assert_eq!(start_token(Some("edited-later"), &st, &dir).as_deref(), Some("edited-later"));
+        assert_eq!(start_token(launch.as_deref(), &st, &dir).as_deref(), Some("from-the-file"));
+        // an empty token in the file means none
+        assert_eq!(start_token(Some(""), &st, &dir), None);
+        // without a start token (desktop) it goes into the program's settings
+        let desk = Ctx { addr: a.into(), token: RwLock::new(None), launch: None };
+        change_token(&e, &desk, "desktop-token").unwrap();
+        assert_eq!(e.settings().token, "desktop-token");
+        assert_eq!(start_token(None, &e.settings(), &dir).as_deref(), Some("desktop-token"));
+        server.unblock();
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
     fn get(addr: &str, path: &str) -> Option<u16> {
         use std::io::Write;
         let mut c = std::net::TcpStream::connect(addr).ok()?;
@@ -357,26 +506,26 @@ mod tests {
         let e = Engine::start(crate::link::LinkConfig::Off, 1, dir.clone());
         let a = "127.0.0.1:18431";
         let b = "127.0.0.1:18432";
-        start(e.clone(), WebConfig { bind: a.into(), token: None, tls: None }).unwrap();
+        start(e.clone(), WebConfig { bind: a.into(), token: None, tls: None, ..Default::default() }).unwrap();
         assert_eq!(get(a, "/api/rev"), Some(200));
         // another port: the old one is closed
-        restart(e.clone(), WebConfig { bind: b.into(), token: None, tls: None }).unwrap();
+        restart(e.clone(), WebConfig { bind: b.into(), token: None, tls: None, ..Default::default() }).unwrap();
         assert_eq!(get(b, "/api/rev"), Some(200));
         assert_eq!(get(a, "/api/rev"), None);
         // same port again, now with a token: no old worker may answer without it
-        restart(e.clone(), WebConfig { bind: b.into(), token: Some("t0k".into()), tls: None }).unwrap();
+        restart(e.clone(), WebConfig { bind: b.into(), token: Some("t0k".into()), tls: None, ..Default::default() }).unwrap();
         for _ in 0..12 {
             assert_eq!(get(b, "/api/rev"), Some(401));
         }
         assert_eq!(get(b, "/api/rev?token=t0k"), Some(200));
         // a token with characters a browser encodes in the address
-        restart(e.clone(), WebConfig { bind: b.into(), token: Some("a b&c".into()), tls: None }).unwrap();
+        restart(e.clone(), WebConfig { bind: b.into(), token: Some("a b&c".into()), tls: None, ..Default::default() }).unwrap();
         assert_eq!(get(b, "/api/rev?token=a%20b%26c"), Some(200));
         assert_eq!(get(b, "/api/rev?token=a+b%26c"), Some(200));
         assert_eq!(get(b, "/api/rev?token=a"), Some(401));
         // HTTPS with a fresh self-signed certificate starts, and the TLS handshake begins
         let (c, k) = crate::settings::tls_cert(&dir).unwrap();
-        restart(e.clone(), WebConfig { bind: b.into(), token: None, tls: Some((c, k)) }).unwrap();
+        restart(e.clone(), WebConfig { bind: b.into(), token: None, tls: Some((c, k)), ..Default::default() }).unwrap();
         assert_eq!(scheme(), "https");
         {
             use std::io::{Read, Write};
@@ -388,7 +537,7 @@ mod tests {
             let n = t.read(&mut buf).unwrap_or(0);
             assert!(!buf[..n].starts_with(b"HTTP/1.1 200"));
         }
-        restart(e.clone(), WebConfig { bind: b.into(), token: None, tls: None }).unwrap();
+        restart(e.clone(), WebConfig { bind: b.into(), token: None, tls: None, ..Default::default() }).unwrap();
         assert_eq!(scheme(), "http");
         let _ = std::fs::remove_dir_all(dir);
     }

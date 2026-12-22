@@ -133,6 +133,17 @@ impl Engine {
         self.settings.lock().unwrap().clone()
     }
 
+    /// Store a new access token and nothing else (the other settings are not applied again: a
+    /// start option such as --rew may be in force over the saved one).
+    pub fn set_token(&self, token: &str) -> Result<(), String> {
+        let mut g = self.settings.lock().unwrap();
+        let mut s = g.clone();
+        s.token = token.to_string();
+        s.save(&self.data_dir)?;
+        *g = s;
+        Ok(())
+    }
+
     /// Store new settings (applies the parts that need no restart: meters, REW address).
     #[cfg_attr(not(feature = "desktop"), allow(dead_code))]
     pub fn set_settings(&self, s: crate::settings::Settings) -> Result<(), String> {

@@ -29,6 +29,8 @@ pub struct Confirm {
 /// Settings window state while it is open.
 pub struct SettingsUi {
     pub buf: Settings,
+    /// the saved token when `buf` last took it over
+    pub seen_token: String,
     pub dev_id: u8,
     pub firewall: Option<bool>,
     /// (true = adding, false = removing the rule, result)
@@ -367,7 +369,7 @@ impl App {
         std::thread::spawn(move || {
             let _ = tx.send(settings::firewall_rule_exists());
         });
-        self.settings_ui = Some(SettingsUi { buf, dev_id: self.engine.link.device_id(), firewall: None, fw_rx: None, check_rx: Some(rx), lan_ip: settings::local_ip() });
+        self.settings_ui = Some(SettingsUi { seen_token: buf.token.clone(), buf, dev_id: self.engine.link.device_id(), firewall: None, fw_rx: None, check_rx: Some(rx), lan_ip: settings::local_ip() });
         self.popup = None;
     }
 
@@ -552,6 +554,11 @@ impl App {
             });
             ui.add_space(12.0);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                // changed on the web page while this window is open: show it, do not undo it
+                if cur.token != st.seen_token {
+                    st.buf.token = cur.token.clone();
+                    st.seen_token = cur.token.clone();
+                }
                 let dirty = st.buf != cur || st.dev_id != self.engine.link.device_id();
                 let b = egui::Button::new(egui::RichText::new("Apply").font(semibold(12.5)).color(Color32::from_rgb(0x0e, 0x10, 0x13)))
                     .fill(if dirty { ACCENT } else { BG4 })
